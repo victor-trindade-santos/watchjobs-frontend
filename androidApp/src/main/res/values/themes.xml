@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo da janela igual ao da abertura (branco no claro): evita o "flash" de outra cor antes do Compose desenhar. -->
+    <color name="splash_background">#FFFFFF</color>
+    <style name="Theme.WatchJobs" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+</resources>
