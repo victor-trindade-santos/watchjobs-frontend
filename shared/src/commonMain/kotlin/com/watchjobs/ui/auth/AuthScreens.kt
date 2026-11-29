@@ -30,6 +30,7 @@ import com.watchjobs.ui.components.SectionLabel
 import com.watchjobs.ui.theme.WatchJobsColors
 import com.watchjobs.viewmodel.DeleteAccountViewModel
 import com.watchjobs.viewmodel.ForgotPasswordViewModel
+import com.watchjobs.viewmodel.GoogleSignInViewModel
 import com.watchjobs.viewmodel.LoginViewModel
 import com.watchjobs.viewmodel.SignupViewModel
 
@@ -37,7 +38,9 @@ import com.watchjobs.viewmodel.SignupViewModel
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
+    googleViewModel: GoogleSignInViewModel,
     onLoggedIn: () -> Unit,
+    onGoogleSuccess: (newUser: Boolean) -> Unit,
     onCreateAccount: () -> Unit,
     onForgotPassword: () -> Unit,
     onHome: (() -> Unit)? = null
@@ -81,6 +84,7 @@ fun LoginScreen(
                 onForgotPassword,
                 modifier = Modifier.fillMaxWidth().testTag("forgotPassword")
             )
+            GoogleSignInSection(googleViewModel, onGoogleSuccess)
         }
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +100,9 @@ fun LoginScreen(
 @Composable
 fun SignupScreen(
     viewModel: SignupViewModel,
+    googleViewModel: GoogleSignInViewModel,
     onSignedUp: (email: String, loggedIn: Boolean) -> Unit,
+    onGoogleSuccess: (newUser: Boolean) -> Unit,
     onBackToLogin: () -> Unit,
     onHome: (() -> Unit)? = null
 ) {
@@ -183,6 +189,7 @@ fun SignupScreen(
                     modifier = Modifier.weight(1f).testTag("signupClear")
                 )
             }
+            GoogleSignInSection(googleViewModel, onGoogleSuccess)
         }
         Spacer(Modifier.height(20.dp))
         GhostButton(s.haveAccount, onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -221,6 +228,7 @@ fun ForgotPasswordScreen(
                     keyboardType = KeyboardType.Email,
                     tag = "forgotEmail"
                 )
+                Text(s.forgotPasswordGoogleHint, style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
                 PrimaryButton(
                     text = s.sendCode,
                     onClick = viewModel::requestCode,
@@ -274,6 +282,7 @@ fun DeleteAccountDialog(
     onDismiss: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
+    val s = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Excluir conta") },
@@ -281,13 +290,26 @@ fun DeleteAccountDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Esta ação apaga a conta e todos os dados. Não dá para desfazer.")
                 state.error?.let { ErrorBanner(it) }
-                LabeledTextField(
-                    label = "Senha",
-                    value = state.password,
-                    onValueChange = viewModel::onPasswordChange,
-                    isPassword = true,
-                    tag = "deleteAccountPassword"
-                )
+                if (state.hasPassword) {
+                    LabeledTextField(
+                        label = "Senha",
+                        value = state.password,
+                        onValueChange = viewModel::onPasswordChange,
+                        isPassword = true,
+                        tag = "deleteAccountPassword"
+                    )
+                } else {
+                    // Conta criada com o Google não tem senha: confirma digitando o e-mail.
+                    Text(s.deleteAccountEmailPrompt(state.accountEmail))
+                    LabeledTextField(
+                        label = s.deleteAccountEmailLabel,
+                        value = state.email,
+                        onValueChange = viewModel::onEmailChange,
+                        placeholder = s.emailPlaceholder,
+                        keyboardType = KeyboardType.Email,
+                        tag = "deleteAccountEmail"
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = state.confirmed,

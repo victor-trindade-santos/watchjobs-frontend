@@ -5,6 +5,7 @@ import com.watchjobs.data.dto.AuthResponse
 import com.watchjobs.data.dto.DeleteAccountRequest
 import com.watchjobs.data.dto.DemoForgotResponse
 import com.watchjobs.data.dto.ForgotPasswordRequest
+import com.watchjobs.data.dto.GoogleAuthRequest
 import com.watchjobs.data.dto.LogoutRequest
 import com.watchjobs.data.dto.ResetPasswordRequest
 import com.watchjobs.data.dto.SavedJobRequest
@@ -20,6 +21,8 @@ import com.watchjobs.model.ApplicationStage
 import com.watchjobs.model.SavedJob
 import com.watchjobs.model.User
 
+class GoogleLoginResult(val user: User, val newUser: Boolean)
+
 class AuthRepository(
     private val api: ApiClient,
     private val tokenStorage: TokenStorage
@@ -31,6 +34,13 @@ class AuthRepository(
     }
 
     suspend fun signup(request: SignupRequest): User = api.post("/signup", request)
+
+    // /auth/google cria a conta (201) ou entra/vincula (200); o ApiClient trata os dois como sucesso.
+    suspend fun googleSignin(idToken: String): GoogleLoginResult {
+        val response: AuthResponse = api.post("/auth/google", GoogleAuthRequest(idToken))
+        tokenStorage.save(response)
+        return GoogleLoginResult(response.user, response.newUser)
+    }
 
     suspend fun me(): User = api.get("/me")
 
@@ -52,8 +62,8 @@ class AuthRepository(
         }
     }
 
-    suspend fun deleteAccount(password: String) {
-        api.request("DELETE", "/me", ApiJson.encodeToString(DeleteAccountRequest(password)))
+    suspend fun deleteAccount(password: String? = null, email: String? = null) {
+        api.request("DELETE", "/me", ApiJson.encodeToString(DeleteAccountRequest(password, email)))
         tokenStorage.clear()
     }
 

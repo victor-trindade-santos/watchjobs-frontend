@@ -32,7 +32,8 @@ data class User(
     val firstName: String,
     val lastName: String,
     val email: String,
-    val birthDate: LocalDate
+    val birthDate: LocalDate? = null,
+    val hasPassword: Boolean = true
 ) {
     val initials: String
         get() = "${firstName.firstOrNull() ?: ""}${lastName.firstOrNull() ?: ""}".uppercase()

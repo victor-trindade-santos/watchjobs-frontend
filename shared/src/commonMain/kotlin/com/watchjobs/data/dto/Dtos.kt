@@ -64,8 +64,12 @@ data class AuthResponse(
     @Serializable(with = LenientLocalDateTimeSerializer::class)
     val expiresAt: LocalDateTime,
     val user: User,
-    val refreshToken: String = ""
+    val refreshToken: String = "",
+    val newUser: Boolean = false
 )
+
+@Serializable
+data class GoogleAuthRequest(val idToken: String)
 
 @Serializable
 data class RefreshRequest(val refreshToken: String)
@@ -84,8 +88,9 @@ data class ResetPasswordRequest(
     val confirmPassword: String
 )
 
+// Conta sem senha (criada pelo Google): confirma pelo e-mail; com senha, pela senha.
 @Serializable
-data class DeleteAccountRequest(val password: String)
+data class DeleteAccountRequest(val password: String? = null, val email: String? = null)
 
 @Serializable
 data class DemoForgotResponse(val demoCode: String? = null)

@@ -30,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.watchjobs.i18n.LocalStrings
 import com.watchjobs.model.Experience
 import com.watchjobs.model.PersonalRequest
 import com.watchjobs.model.UserSkill
@@ -47,6 +49,7 @@ import com.watchjobs.ui.components.SectionHint
 import com.watchjobs.ui.components.SectionLabel
 import com.watchjobs.ui.components.WatchJobsLogo
 import com.watchjobs.ui.theme.WatchJobsColors
+import com.watchjobs.util.parseBrDate
 import com.watchjobs.viewmodel.LinkedInImportViewModel
 import com.watchjobs.viewmodel.PreferencesViewModel
 import com.watchjobs.viewmodel.ProfileSetupViewModel
@@ -141,8 +144,12 @@ fun ProfileSetupScreen(
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
                     PageContainer(maxWidth = 900.dp) {
                         when (state.step) {
-                            SetupStep.SUMMARY -> SummaryStep(profileState.profile?.personal?.objective.orEmpty(), profileState.busy) { text ->
-                                profileViewModel.savePersonal(PersonalRequest(objective = text.trim())) { error ->
+                            SetupStep.SUMMARY -> SummaryStep(
+                                profileState.profile?.personal?.objective.orEmpty(),
+                                profileState.busy,
+                                needsBirthDate = status?.requirements?.birthDate == false
+                            ) { text, birthDate ->
+                                profileViewModel.savePersonal(PersonalRequest(objective = text.trim(), birthDate = birthDate)) { error ->
                                     if (error == null) {
                                         viewModel.refresh()
                                         viewModel.next()
@@ -237,13 +244,38 @@ private fun Stepper(current: SetupStep, status: com.watchjobs.model.ProfileSetup
 }
 
 @Composable
-private fun SummaryStep(current: String, saving: Boolean, onSave: (String) -> Unit) {
+private fun SummaryStep(current: String, saving: Boolean, needsBirthDate: Boolean, onSave: (summary: String, birthDate: String?) -> Unit) {
     var text by remember(current) { mutableStateOf(current) }
+    var birthText by remember { mutableStateOf("") }
+    val birthDate = parseBrDate(birthText)
+    var birthTouched by remember { mutableStateOf(false) }
+    val birthError = when {
+        !needsBirthDate || !birthTouched || birthDate != null -> null
+        birthText.isBlank() -> "Data de nascimento é obrigatória"
+        else -> "Data inválida (use dd/mm/aaaa)"
+    }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionHint("Escreva (ou revise o que veio do currículo) um resumo de quem você é profissionalmente: área, experiência e o que procura.")
         LabeledTextField("Resumo profissional", text, { text = it.take(SUMMARY_MAX) }, singleLine = false, minLines = 6, tag = "setupSummary")
         Text("${text.length}/$SUMMARY_MAX caracteres", style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
-        PrimaryButton("Salvar e continuar", { onSave(text) }, enabled = text.isNotBlank(), loading = saving, modifier = Modifier.testTag("setupSaveSummary"))
+        if (needsBirthDate) {
+            LabeledTextField(
+                label = LocalStrings.current.birthDate,
+                value = birthText,
+                onValueChange = { birthText = it; birthTouched = true },
+                error = birthError,
+                placeholder = LocalStrings.current.birthDatePlaceholder,
+                keyboardType = KeyboardType.Number,
+                tag = "setupBirthDate"
+            )
+        }
+        PrimaryButton(
+            "Salvar e continuar",
+            { onSave(text, if (needsBirthDate) birthDate?.toString() else null) },
+            enabled = text.isNotBlank() && (!needsBirthDate || birthDate != null),
+            loading = saving,
+            modifier = Modifier.testTag("setupSaveSummary")
+        )
     }
 }
 

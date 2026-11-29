@@ -28,6 +28,51 @@ class Strings internal constructor(internal val en: Boolean) {
     val noAccount = t("AINDA NÃO TEM CONTA?", "DON'T HAVE AN ACCOUNT?")
     val createAccount = t("Criar conta", "Sign up")
 
+    // Login com Google
+    val continueWithGoogle = t("Continuar com Google", "Continue with Google")
+    val orDivider = t("ou", "or")
+    val googleUnavailable = t(
+        "Não foi possível entrar com o Google agora. Tente novamente em instantes.",
+        "We couldn't sign you in with Google right now. Please try again shortly."
+    )
+    val googleNotConfigured = t(
+        "O login com Google não está configurado nesta versão do app.",
+        "Google sign-in is not configured in this version of the app."
+    )
+    val googleEmailNotVerified = t(
+        "O e-mail da sua conta Google não está verificado. Verifique-o no Google e tente de novo.",
+        "Your Google account email is not verified. Verify it with Google and try again."
+    )
+    val invalidGoogleToken = t(
+        "Não foi possível validar o login com o Google. Tente novamente.",
+        "We couldn't validate your Google sign-in. Please try again."
+    )
+    val accountUsesGoogle = t(
+        "Esta conta usa o login com Google. Entre com o Google ou use \"Esqueci minha senha\" para criar uma senha.",
+        "This account uses Google sign-in. Sign in with Google or use \"Forgot password\" to create a password."
+    )
+    val forgotPasswordGoogleHint = t(
+        "Conta criada com o Google? Defina uma senha aqui.",
+        "Created your account with Google? Set a password here."
+    )
+    val googleDesktopDone = t(
+        "Login concluído. Você já pode fechar esta janela e voltar ao WatchJobs.",
+        "Sign-in complete. You can close this window and go back to WatchJobs."
+    )
+    val googleDesktopCancelled = t(
+        "Login cancelado. Você já pode fechar esta janela.",
+        "Sign-in cancelled. You can close this window."
+    )
+    val googleDesktopInvalid = t("Pedido inválido.", "Invalid request.")
+
+    // Exclusão de conta sem senha (criada com o Google): confirma digitando o e-mail
+    val deleteAccountEmailLabel = t("E-mail da conta", "Account email")
+    fun deleteAccountEmailPrompt(email: String) = t(
+        "Digite seu e-mail ($email) para confirmar.",
+        "Type your email ($email) to confirm."
+    )
+    val deleteAccountEmailRequired = t("Digite o e-mail da conta.", "Type the account email.")
+
     // Cadastro
     val signupKicker = t("Criar conta", "Sign up")
     val signupTitle = t("Comece a acompanhar suas vagas.", "Start tracking your job search.")

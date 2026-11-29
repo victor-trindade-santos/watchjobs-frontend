@@ -18,7 +18,7 @@ data class Personal(
     val firstName: String = "",
     val lastName: String = "",
     val email: String = "",
-    val birthDate: String = "",
+    val birthDate: String? = null,
     val profileImageUrl: String? = null,
     val location: LocationRef? = null,
     val objective: String? = null,
@@ -41,7 +41,9 @@ data class SetupRequirements(
     val summary: Boolean = false,
     val experiences: Int = 0,
     val skills: Int = 0,
-    val preferencesConfirmed: Boolean = false
+    val preferencesConfirmed: Boolean = false,
+    // Contas criadas com o Google nascem sem data de nascimento; backends antigos não enviam o campo.
+    val birthDate: Boolean = true
 )
 
 @Serializable

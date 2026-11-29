@@ -6,6 +6,9 @@ import com.watchjobs.data.dto.SigninRequest
 import com.watchjobs.data.dto.SignupRequest
 import com.watchjobs.data.remote.ApiException
 import com.watchjobs.data.repository.AuthRepository
+import com.watchjobs.i18n.I18n
+import com.watchjobs.platform.google.GoogleSignIn
+import com.watchjobs.platform.google.GoogleSignInResult
 import com.watchjobs.util.parseBrDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -74,12 +77,76 @@ class LoginViewModel(
         }
         mutableState.update { it.copy(loading = true, error = null, fieldErrors = emptyMap()) }
         viewModelScope.launchRequest(
-            onError = { ex -> mutableState.update { it.copy(loading = false, error = ex.generalMessage(), fieldErrors = ex.fieldErrors()) } }
+            onError = { ex ->
+                // Conta criada com o Google, sem senha: o backend responde ACCOUNT_USES_GOOGLE e a tela traduz.
+                val message = if (ex is ApiException && ex.error.code == ACCOUNT_USES_GOOGLE) I18n.strings.accountUsesGoogle else ex.generalMessage()
+                mutableState.update { it.copy(loading = false, error = message, fieldErrors = ex.fieldErrors()) }
+            }
         ) {
             authRepository.signin(SigninRequest(current.email.trim(), current.password))
             mutableState.update { it.copy(loading = false) }
             onSuccess()
         }
+    }
+}
+
+private const val ACCOUNT_USES_GOOGLE = "ACCOUNT_USES_GOOGLE"
+
+data class GoogleSignInState(
+    val loading: Boolean = false,
+    val error: String? = null
+)
+
+// "Continuar com Google" (Login e Cadastro): o token do Google vira a sessão do app; conta nova é criada no backend.
+class GoogleSignInViewModel(
+    private val authRepository: AuthRepository,
+    private val google: GoogleSignIn
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(GoogleSignInState())
+    val state: StateFlow<GoogleSignInState> = mutableState.asStateFlow()
+
+    // Web com Client ID: o botão oficial do Google desenha-se sozinho e entrega o resultado em onResult.
+    val hostsButton: Boolean get() = google.hostsButton
+
+    fun signIn(onSuccess: (newUser: Boolean) -> Unit) {
+        if (state.value.loading) return
+        mutableState.update { it.copy(loading = true, error = null) }
+        viewModelScope.launchRequest(onError = ::fail) {
+            handle(google.signIn(), onSuccess)
+        }
+    }
+
+    fun onResult(result: GoogleSignInResult, onSuccess: (newUser: Boolean) -> Unit) {
+        if (state.value.loading) return
+        mutableState.update { it.copy(loading = true, error = null) }
+        viewModelScope.launchRequest(onError = ::fail) {
+            handle(result, onSuccess)
+        }
+    }
+
+    private suspend fun handle(result: GoogleSignInResult, onSuccess: (newUser: Boolean) -> Unit) {
+        val strings = I18n.strings
+        when (result) {
+            is GoogleSignInResult.Token -> {
+                val login = authRepository.googleSignin(result.idToken)
+                mutableState.update { it.copy(loading = false) }
+                onSuccess(login.newUser)
+            }
+            GoogleSignInResult.Cancelled -> mutableState.update { it.copy(loading = false) }
+            GoogleSignInResult.NotConfigured -> mutableState.update { it.copy(loading = false, error = strings.googleNotConfigured) }
+            is GoogleSignInResult.Failed -> mutableState.update { it.copy(loading = false, error = strings.googleUnavailable) }
+        }
+    }
+
+    private fun fail(ex: Throwable) {
+        val strings = I18n.strings
+        val message = when {
+            ex is ApiException && ex.error.code == "GOOGLE_EMAIL_NOT_VERIFIED" -> strings.googleEmailNotVerified
+            ex is ApiException && ex.error.code == "INVALID_GOOGLE_TOKEN" -> strings.invalidGoogleToken
+            ex is ApiException && ex.status == 503 -> strings.googleUnavailable
+            else -> ex.generalMessage()
+        }
+        mutableState.update { it.copy(loading = false, error = message) }
     }
 }
 
@@ -210,22 +277,41 @@ class ForgotPasswordViewModel(
 
 data class DeleteAccountState(
     val password: String = "",
+    val email: String = "",
+    // Conta criada com o Google não tem senha: a exclusão é confirmada digitando o e-mail.
+    val hasPassword: Boolean = true,
+    val accountEmail: String = "",
     val confirmed: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null
 )
 
 class DeleteAccountViewModel(private val authRepository: AuthRepository) : ViewModel() {
-    private val mutableState = MutableStateFlow(DeleteAccountState())
+    private val mutableState = MutableStateFlow(
+        authRepository.currentUser().let { DeleteAccountState(hasPassword = it?.hasPassword ?: true, accountEmail = it?.email.orEmpty()) }
+    )
     val state: StateFlow<DeleteAccountState> = mutableState.asStateFlow()
 
+    init {
+        // Confirma com o servidor; sem rede, vale o usuário guardado no aparelho.
+        viewModelScope.launchRequest(onError = {}) {
+            val user = authRepository.me()
+            mutableState.update { it.copy(hasPassword = user.hasPassword, accountEmail = user.email) }
+        }
+    }
+
     fun onPasswordChange(value: String) = mutableState.update { it.copy(password = value, error = null) }
+    fun onEmailChange(value: String) = mutableState.update { it.copy(email = value, error = null) }
     fun onConfirmedChange(value: Boolean) = mutableState.update { it.copy(confirmed = value) }
 
     fun submit(onSuccess: () -> Unit) {
         val current = state.value
-        if (current.password.isBlank()) {
+        if (current.hasPassword && current.password.isBlank()) {
             mutableState.update { it.copy(error = "Senha é obrigatória") }
+            return
+        }
+        if (!current.hasPassword && current.email.isBlank()) {
+            mutableState.update { it.copy(error = I18n.strings.deleteAccountEmailRequired) }
             return
         }
         if (!current.confirmed) {
@@ -236,7 +322,7 @@ class DeleteAccountViewModel(private val authRepository: AuthRepository) : ViewM
         viewModelScope.launchRequest(
             onError = { ex -> mutableState.update { it.copy(loading = false, error = ex.generalMessage()) } }
         ) {
-            authRepository.deleteAccount(current.password)
+            if (current.hasPassword) authRepository.deleteAccount(password = current.password) else authRepository.deleteAccount(email = current.email.trim())
             mutableState.update { it.copy(loading = false) }
             onSuccess()
         }

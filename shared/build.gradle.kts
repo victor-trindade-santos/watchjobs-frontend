@@ -16,22 +16,32 @@ val apiUrl = providers.gradleProperty("watchjobs.apiUrl").orElse("")
 val fcmProps = listOf("appId", "apiKey", "projectId", "senderId").associateWith { key ->
     providers.gradleProperty("watchjobs.fcm.$key").orElse(providers.environmentVariable("WATCHJOBS_FCM_${key.uppercase()}")).orElse("")
 }
+// Login com Google: Client IDs (públicos) e o secret do app Desktop (não confidencial, exigido pelo Google). Vazios = botão "não configurado".
+val googleProps = listOf("webClientId", "desktopClientId", "desktopClientSecret").associateWith { key ->
+    val envName = "WATCHJOBS_GOOGLE_" + key.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()
+    providers.gradleProperty("watchjobs.google.$key").orElse(providers.environmentVariable(envName)).orElse("")
+}
 val generateBuildEnv = tasks.register("generateBuildEnv") {
     val output = layout.buildDirectory.dir("generated/buildEnv/kotlin")
     val url = apiUrl
     val fcm = fcmProps
+    val google = googleProps
     inputs.property("apiUrl", url)
     fcm.forEach { (key, value) -> inputs.property("fcm_$key", value) }
+    google.forEach { (key, value) -> inputs.property("google_$key", value) }
     outputs.dir(output)
     doLast {
         val file = output.get().file("com/watchjobs/BuildEnv.kt").asFile
         file.parentFile.mkdirs()
         fun esc(value: String) = value.replace("\\", "\\\\").replace("\"", "\\\"")
+        fun constName(prefix: String, key: String) = prefix + key.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()
         val fcmLines = fcm.entries.joinToString("") { (key, value) ->
-            val name = "FCM_" + key.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()
-            "    const val $name: String = \"${esc(value.get())}\"\n"
+            "    const val ${constName("FCM_", key)}: String = \"${esc(value.get())}\"\n"
         }
-        file.writeText("package com.watchjobs\n\ninternal object BuildEnv {\n    const val API_URL: String = \"${esc(url.get())}\"\n$fcmLines}\n")
+        val googleLines = google.entries.joinToString("") { (key, value) ->
+            "    const val ${constName("GOOGLE_", key)}: String = \"${esc(value.get())}\"\n"
+        }
+        file.writeText("package com.watchjobs\n\ninternal object BuildEnv {\n    const val API_URL: String = \"${esc(url.get())}\"\n$fcmLines$googleLines}\n")
     }
 }
 
@@ -71,6 +81,9 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.firebase.messaging)
+            implementation(libs.androidx.credentials)
+            implementation(libs.androidx.credentials.playServicesAuth)
+            implementation(libs.googleid)
         }
         commonMain {
             kotlin.srcDir(generateBuildEnv)

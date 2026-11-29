@@ -50,4 +50,11 @@ class ProfileSetupFlowTest {
         assertEquals(SetupStep.RESUME, SetupStep.of(null))
         assertEquals(SetupStep.SKILLS, SetupStep.of("SKILLS"))
     }
+
+    @Test
+    fun summaryStepWaitsForTheBirthDateOfGoogleAccounts() {
+        val withoutBirthDate = ProfileSetupStatus(requirements = SetupRequirements(summary = true, birthDate = false))
+        assertFalse(SetupStep.SUMMARY.done(withoutBirthDate))
+        assertTrue(SetupStep.SUMMARY.done(ProfileSetupStatus(requirements = SetupRequirements(summary = true))))
+    }
 }

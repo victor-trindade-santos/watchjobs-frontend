@@ -6,6 +6,7 @@ import com.watchjobs.data.dto.AuthResponse
 import com.watchjobs.data.dto.DeleteAccountRequest
 import com.watchjobs.data.dto.DemoForgotResponse
 import com.watchjobs.data.dto.ForgotPasswordRequest
+import com.watchjobs.data.dto.GoogleAuthRequest
 import com.watchjobs.data.dto.LogoutRequest
 import com.watchjobs.data.dto.RefreshRequest
 import com.watchjobs.data.dto.ResetPasswordRequest
@@ -29,6 +30,7 @@ import com.watchjobs.model.JobType
 import com.watchjobs.model.SavedJob
 import com.watchjobs.model.SavedJobStatus
 import com.watchjobs.model.User
+import com.watchjobs.platform.google.DEMO_GOOGLE_TOKEN_PREFIX
 import com.watchjobs.model.WorkMode
 import com.watchjobs.util.today
 import kotlinx.coroutines.sync.Mutex
@@ -49,7 +51,10 @@ import kotlin.time.Duration.Companion.minutes
 // Atende as mesmas rotas do backend, com as mesmas validações, regras de status e mensagens de erro.
 // Os dados somem ao fechar o app.
 class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
-    private class StoredUser(val user: User, var password: String, var generation: Int = 1)
+    private class StoredUser(val user: User, var password: String?, var generation: Int = 1) {
+        // Conta criada com o Google não tem senha; o app lê isso em hasPassword.
+        val view: User get() = user.copy(hasPassword = password != null)
+    }
     private class ResetCode(val code: String, var attempts: Int = 0)
     private class StoredJob(val userId: Int, var job: SavedJob)
     private class StoredApplication(
@@ -115,6 +120,7 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         when {
             method == "POST" && path == "/signup" -> return signup(decode(body))
             method == "POST" && path == "/signin" -> return signin(decode(body))
+            method == "POST" && path == "/auth/google" -> return googleSignin(decode(body))
             method == "POST" && path == "/auth/refresh" -> return refresh(decode(body))
             method == "POST" && path == "/password/forgot" -> return forgot(decode(body))
             method == "POST" && path == "/password/reset" -> return reset(decode(body))
@@ -125,7 +131,7 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
 
         return when (segments.firstOrNull()) {
             "me" -> when {
-                method == "GET" && segments.size == 1 -> ok(user)
+                method == "GET" && segments.size == 1 -> ok(users.first { it.user.id == user.id }.view)
                 method == "DELETE" && segments.size == 1 -> deleteAccount(user, decode(body))
                 else -> notFound()
             }
@@ -174,6 +180,19 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         return ok(user, 201)
     }
 
+    // Token do demo: "demo-google-token:<e-mail>". E-mail conhecido vincula a conta (200); novo cria conta sem senha e sem data de nascimento (201).
+    private fun googleSignin(request: GoogleAuthRequest): HttpResult {
+        if (!request.idToken.startsWith(DEMO_GOOGLE_TOKEN_PREFIX)) return error(401, "INVALID_GOOGLE_TOKEN", "Token do Google inválido")
+        val email = request.idToken.removePrefix(DEMO_GOOGLE_TOKEN_PREFIX).trim().lowercase()
+        if (!EMAIL.matches(email)) return error(401, "INVALID_GOOGLE_TOKEN", "Token do Google inválido")
+        users.firstOrNull { it.user.email == email }?.let { return ok(issueAuth(it)) }
+        val names = email.substringBefore("@").split('.', '_', '-').filter { it.isNotBlank() }.map { it.replaceFirstChar(Char::titlecase) }
+        val user = User(nextUserId++, names.firstOrNull() ?: "Google", names.drop(1).joinToString(" "), email, birthDate = null, hasPassword = false)
+        val stored = StoredUser(user, null)
+        users += stored
+        return ok(issueAuth(stored, newUser = true), 201)
+    }
+
     private fun signin(request: SigninRequest): HttpResult {
         Checks().apply {
             check("email", request.email.isNotBlank(), "E-mail é obrigatório")
@@ -181,7 +200,11 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
             check("password", request.password.isNotBlank(), "Senha é obrigatória")
         }.throwIfAny()
 
-        val stored = users.firstOrNull { it.user.email == request.email.trim().lowercase() && it.password == request.password }
+        val byEmail = users.firstOrNull { it.user.email == request.email.trim().lowercase() }
+        if (byEmail != null && byEmail.password == null) {
+            return error(401, "ACCOUNT_USES_GOOGLE", "Esta conta usa o login com Google")
+        }
+        val stored = byEmail?.takeIf { it.password == request.password }
             ?: return error(401, "INVALID_CREDENTIALS", "E-mail ou senha inválidos")
         return ok(issueAuth(stored))
     }
@@ -236,8 +259,13 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
 
     private fun deleteAccount(user: User, request: DeleteAccountRequest): HttpResult {
         val stored = users.firstOrNull { it.user.id == user.id } ?: return error(401, "UNAUTHORIZED", "Não autenticado")
-        if (request.password.isBlank()) throw Fail(error(400, "VALIDATION_ERROR", "Dados inválidos"))
-        if (stored.password != request.password) return error(401, "INVALID_CREDENTIALS", "Senha incorreta")
+        if (stored.password == null) {
+            if (request.email.isNullOrBlank()) throw Fail(error(400, "VALIDATION_ERROR", "Dados inválidos"))
+            if (request.email.trim().lowercase() != stored.user.email) throw Fail(error(400, "BUSINESS_RULE", "O e-mail digitado não confere com o da conta"))
+        } else {
+            if (request.password.isNullOrBlank()) throw Fail(error(400, "VALIDATION_ERROR", "Dados inválidos"))
+            if (stored.password != request.password) return error(401, "INVALID_CREDENTIALS", "Senha incorreta")
+        }
         users.remove(stored)
         jobs.removeAll { it.userId == user.id }
         applications.removeAll { it.userId == user.id }
@@ -246,7 +274,7 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         return HttpResult(204, "")
     }
 
-    private fun issueAuth(stored: StoredUser): AuthResponse {
+    private fun issueAuth(stored: StoredUser, newUser: Boolean = false): AuthResponse {
         val refresh = "demo-refresh-${stored.user.id}-${stored.generation}-${nextRefresh++}"
         refreshTokens[refresh] = stored.user.id
         val expiresAt = Clock.System.now().plus(120.minutes).toLocalDateTime(TimeZone.currentSystemDefault())
@@ -254,8 +282,9 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
             token = "demo-token-${stored.user.id}-${stored.generation}",
             tokenType = "Bearer",
             expiresAt = expiresAt,
-            user = stored.user,
-            refreshToken = refresh
+            user = stored.view,
+            refreshToken = refresh,
+            newUser = newUser
         )
     }
 

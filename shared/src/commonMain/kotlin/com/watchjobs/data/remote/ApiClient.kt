@@ -128,7 +128,7 @@ class ApiClient(
     }
 
     private fun isPublic(path: String): Boolean =
-        path == "/signin" || path == "/signup" || path == "/auth/refresh" || path.startsWith("/password/")
+        path == "/signin" || path == "/signup" || path == "/auth/refresh" || path == "/auth/google" || path.startsWith("/password/")
 
     private suspend fun send(method: String, path: String, body: String?, token: String?): HttpResult {
         val headers = buildMap {

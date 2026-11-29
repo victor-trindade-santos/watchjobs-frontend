@@ -23,7 +23,7 @@ enum class SetupStep(val label: String, val optional: Boolean) {
         val req = status?.requirements ?: return optional
         return when (this) {
             RESUME -> true
-            SUMMARY -> req.summary
+            SUMMARY -> req.summary && req.birthDate
             EXPERIENCE -> req.experiences >= 1
             SKILLS -> req.skills >= MIN_SKILLS
             PREFERENCES -> req.preferencesConfirmed

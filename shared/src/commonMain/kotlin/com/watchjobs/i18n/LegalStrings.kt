@@ -7,7 +7,7 @@ class LegalStrings internal constructor(private val en: Boolean) {
     private fun t(pt: String, en: String) = if (this.en) en else pt
 
     val back = t("Voltar", "Back")
-    val updated = t("Última atualização: julho de 2026", "Last updated: July 2026")
+    val updated = t("Última atualização: outubro de 2026", "Last updated: October 2026")
     val reviewNotice = t(
         "Texto-base em revisão jurídica: pode mudar antes da versão definitiva.",
         "Draft text pending legal review: it may change before the final version."
@@ -38,6 +38,10 @@ class LegalStrings internal constructor(private val en: Boolean) {
                 t(
                     "Documentos: currículos, cartas de apresentação e arquivos que você enviar (por exemplo, o PDF do LinkedIn).",
                     "Documents: résumés, cover letters and files you upload (for example, your LinkedIn PDF)."
+                ),
+                t(
+                    "Login com Google (opcional): se você entrar ou criar a conta com o Google, recebemos do Google o seu nome, e-mail (verificado) e um identificador da conta Google. Não recebemos a sua senha do Google e não acessamos outros dados da sua conta Google. Contas criadas assim não têm senha no WatchJobs até você definir uma.",
+                    "Sign in with Google (optional): if you sign in or create your account with Google, we receive from Google your name, (verified) email and a Google account identifier. We do not receive your Google password and do not access other data from your Google account. Accounts created this way have no WatchJobs password until you set one."
                 ),
                 t(
                     "Dados técnicos mínimos: registros de acesso e o token de sessão guardado no seu dispositivo.",
@@ -81,6 +85,10 @@ class LegalStrings internal constructor(private val en: Boolean) {
                 t(
                     "Não vendemos os seus dados. Eles só são compartilhados com fornecedores necessários para o funcionamento do serviço (hospedagem, envio de e-mails e notificações) ou quando exigido por lei ou autoridade competente.",
                     "We do not sell your data. It is only shared with providers needed to run the service (hosting, email and notification delivery) or when required by law or a competent authority."
+                ),
+                t(
+                    "Google: ao usar o login com Google, o Google trata os seus dados conforme a política de privacidade dele. Enviamos ao Google apenas o necessário para validar o login; não compartilhamos os seus dados do WatchJobs com o Google.",
+                    "Google: when you use Sign in with Google, Google processes your data under its own privacy policy. We send Google only what is needed to validate the sign-in; we do not share your WatchJobs data with Google."
                 )
             )
         ),

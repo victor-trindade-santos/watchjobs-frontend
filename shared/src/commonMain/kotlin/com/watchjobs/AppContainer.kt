@@ -31,6 +31,9 @@ import com.watchjobs.platform.BrowserHistory
 import com.watchjobs.platform.PlatformKind
 import com.watchjobs.platform.createBrowserHistory
 import com.watchjobs.platform.currentPlatform
+import com.watchjobs.platform.google.DemoGoogleSignIn
+import com.watchjobs.platform.google.GoogleSignIn
+import com.watchjobs.platform.google.platformGoogleSignIn
 
 // Injeção de dependências manual: cria uma vez o cliente HTTP, o armazenamento e os repositórios.
 // No modo demonstração, o HTTP é trocado pelo backend simulado em memória e o token fica só na memória.
@@ -41,7 +44,9 @@ class AppContainer(
     baseUrl: String = if (demoMode) "demo://watchjobs" else AppConfig.baseUrl,
     // Plataforma (decide se há landing) e o histórico do navegador (rotas por hash; só existe na web).
     val platform: PlatformKind = currentPlatform,
-    val history: BrowserHistory? = createBrowserHistory()
+    val history: BrowserHistory? = createBrowserHistory(),
+    // Login com Google: no modo demonstração não abre nada externo.
+    val googleSignIn: GoogleSignIn = if (demoMode) DemoGoogleSignIn() else platformGoogleSignIn()
 ) {
     val tokenStorage = TokenStorage(store, ApiJson)
     val api = ApiClient(transport, tokenStorage, baseUrl)

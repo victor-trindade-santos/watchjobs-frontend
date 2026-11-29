@@ -56,6 +56,7 @@ import com.watchjobs.ui.theme.WatchJobsColors
 import com.watchjobs.ui.theme.WatchJobsTheme
 import com.watchjobs.viewmodel.DeleteAccountViewModel
 import com.watchjobs.viewmodel.ForgotPasswordViewModel
+import com.watchjobs.viewmodel.GoogleSignInViewModel
 import com.watchjobs.viewmodel.ApplicationFormViewModel
 import com.watchjobs.viewmodel.ApplicationListViewModel
 import com.watchjobs.viewmodel.JobDetailViewModel
@@ -332,7 +333,9 @@ private fun AppScreen(
         Screen.Terms -> LegalScreen(LegalKind.TERMS, onBack = leaveLegal)
         is Screen.Login -> LoginScreen(
             viewModel = viewModel { LoginViewModel(container.authRepository, current.email) },
+            googleViewModel = viewModel { GoogleSignInViewModel(container.authRepository, container.googleSignIn) },
             onLoggedIn = { scope.launch { navigate(container.entryScreen(), null) } },
+            onGoogleSuccess = { newUser -> scope.launch { navigate(container.entryScreen(), if (newUser) strings.accountCreatedWelcome else null) } },
             onCreateAccount = { navigate(Screen.Signup, null) },
             onForgotPassword = { navigate(Screen.ForgotPassword(current.email), null) },
             onHome = onHome
@@ -345,6 +348,8 @@ private fun AppScreen(
         )
         Screen.Signup -> SignupScreen(
             viewModel = viewModel { SignupViewModel(container.authRepository) },
+            googleViewModel = viewModel { GoogleSignInViewModel(container.authRepository, container.googleSignIn) },
+            onGoogleSuccess = { newUser -> scope.launch { navigate(container.entryScreen(), if (newUser) strings.accountCreatedWelcome else null) } },
             onSignedUp = { email, loggedIn ->
                 if (loggedIn) {
                     scope.launch { navigate(container.entryScreen(), strings.accountCreatedWelcome) }
