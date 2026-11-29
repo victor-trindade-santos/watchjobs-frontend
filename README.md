@@ -14,6 +14,7 @@
    - [7.1 Integrado ao backend (dados reais no PostgreSQL)](#71-integrado-ao-backend-dados-reais-no-postgresql)
    - [7.2 Sem o backend (modo demonstração)](#72-sem-o-backend-modo-demonstração)
    - [7.3 Testes](#73-testes)
+   - [7.4 Login com Google](#74-login-com-google)
 - [Checklist dos requisitos da prova](#checklist-dos-requisitos-da-prova)
    - [Parte 2: frontend](#parte-2-frontend)
    - [Critérios de avaliação](#critérios-de-avaliação)
@@ -168,6 +169,34 @@ Esse comando roda os testes de formatação (datas e valores), o fluxo de **Busc
 
 - **Em modo demonstração**, o fluxo roda sempre.
 - **Contra o backend real**, o fluxo só roda se o backend estiver no ar em `localhost:8081`. Com o backend fora do ar, essa parte é ignorada.
+
+O login com Google tem testes próprios em `GoogleLoginTest` (ViewModels, fluxo OAuth do Desktop e telas no modo demonstração).
+
+### 7.4 Login com Google
+
+As telas de **Entrar** e **Criar conta** têm o botão **Continuar com Google**. O app envia o ID token do Google a `POST /auth/google` e o backend valida e cria ou vincula a conta (pelo e-mail verificado). Quem entra assim não tem senha no WatchJobs: para excluir a conta confirma digitando o e-mail, e **Esqueci minha senha** permite definir uma senha. Contas novas precisam informar a data de nascimento no passo **Resumo** do assistente de perfil.
+
+Cada plataforma usa o seu fluxo:
+
+| Plataforma | Fluxo |
+|---|---|
+| Android | Credential Manager (Entrar com o Google), com o Client ID **Web** |
+| Web | Google Identity Services (botão oficial sobre o canvas), com o Client ID **Web** |
+| Desktop | navegador do sistema + servidor local em `127.0.0.1` + PKCE, com o Client ID **Desktop** |
+
+Os Client IDs **não ficam no código**: entram no build por propriedade do Gradle (`-P` ou `gradle.properties` do usuário) ou variável de ambiente. Sem eles o botão mostra "login com Google não configurado" (o app segue funcionando com e-mail e senha).
+
+| Propriedade | Variável de ambiente | Uso |
+|---|---|---|
+| `watchjobs.google.webClientId` | `WATCHJOBS_GOOGLE_WEB_CLIENT_ID` | Android e Web (o mesmo que o backend aceita em `GOOGLE_CLIENT_IDS`) |
+| `watchjobs.google.desktopClientId` | `WATCHJOBS_GOOGLE_DESKTOP_CLIENT_ID` | Desktop |
+| `watchjobs.google.desktopClientSecret` | `WATCHJOBS_GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop (o Google exige o secret de app Desktop, que não é confidencial) |
+
+```powershell
+.\gradlew.bat :webApp:wasmJsBrowserDevelopmentRun -Pwatchjobs.google.webClientId=<id>.apps.googleusercontent.com
+```
+
+No Google Cloud Console: Client **Web** com `http://localhost:8080` e a origem do GitHub Pages em "Origens JavaScript autorizadas"; Client **Android** com o pacote do app e o SHA-1 do certificado; Client **Desktop**. No GitHub Actions da web, defina a variável de repositório `GOOGLE_WEB_CLIENT_ID`. No **modo demonstração** o botão não abre o Google: entra com a conta simulada `google.demo@watchjobs.com`.
 
 ## Checklist dos requisitos da prova
 

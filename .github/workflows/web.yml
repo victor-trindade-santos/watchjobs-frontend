@@ -31,6 +31,7 @@ jobs:
       - run: >
           bash ./gradlew :webApp:wasmJsBrowserDistribution
           -Pwatchjobs.apiUrl=${{ vars.API_URL }}
+          -Pwatchjobs.google.webClientId=${{ vars.GOOGLE_WEB_CLIENT_ID }}
           -Pkotlin.daemon.jvmargs=-Xmx4g
           -Dorg.gradle.jvmargs="-Xmx2g -Dfile.encoding=UTF-8"
           --no-daemon
