@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,14 +58,15 @@ val WatchJobsMark: ImageVector get() = markBrand
 
 // O ponto acompanha o tema (tinta no claro, claro no escuro); sobre o painel escuro da marca é sempre branco.
 @Composable
-fun LogoMark(height: Dp, onDark: Boolean = false, modifier: Modifier = Modifier) {
-    val dot = if (onDark) WatchJobsColors.OnAccent else WatchJobsColors.Ink
+fun LogoMark(height: Dp, onDark: Boolean = false, modifier: Modifier = Modifier, dotColor: Color? = null) {
+    val dot = dotColor ?: if (onDark) WatchJobsColors.OnAccent else WatchJobsColors.Ink
     val red = WatchJobsColors.Red
     val mark = remember(dot, red) { logoMark(dot) }
     Image(
         imageVector = mark,
         contentDescription = null,
-        modifier = modifier.height(height)
+        // Largura proporcional: só com a altura, o vetor não passaria do tamanho intrínseco (21×31 dp).
+        modifier = modifier.height(height).width(height * (210f / 310f))
     )
 }
 
@@ -73,17 +75,18 @@ fun WatchJobsLogo(
     modifier: Modifier = Modifier,
     onDark: Boolean = false,
     markHeight: Dp = 22.dp,
-    fontSize: TextUnit = 18.sp
+    fontSize: TextUnit = 18.sp,
+    inkColor: Color? = null
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(markHeight * 0.35f)
     ) {
-        LogoMark(height = markHeight, onDark = onDark)
+        LogoMark(height = markHeight, onDark = onDark, dotColor = inkColor)
         Text(
             text = buildAnnotatedString {
-                withStyle(SpanStyle(color = if (onDark) WatchJobsColors.OnAccent else WatchJobsColors.Ink)) { append("Watch") }
+                withStyle(SpanStyle(color = inkColor ?: if (onDark) WatchJobsColors.OnAccent else WatchJobsColors.Ink)) { append("Watch") }
                 withStyle(SpanStyle(color = WatchJobsColors.Red)) { append("Jobs") }
             },
             style = MaterialTheme.typography.titleLarge,

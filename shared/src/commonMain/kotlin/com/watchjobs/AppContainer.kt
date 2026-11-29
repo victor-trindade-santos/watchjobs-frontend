@@ -26,6 +26,11 @@ import com.watchjobs.data.repository.JobSearchRepository
 import com.watchjobs.data.repository.NotificationRepository
 import com.watchjobs.data.repository.ProfileRepository
 import com.watchjobs.data.repository.SavedJobRepository
+import com.watchjobs.i18n.LanguagePreference
+import com.watchjobs.platform.BrowserHistory
+import com.watchjobs.platform.PlatformKind
+import com.watchjobs.platform.createBrowserHistory
+import com.watchjobs.platform.currentPlatform
 
 // Injeção de dependências manual: cria uma vez o cliente HTTP, o armazenamento e os repositórios.
 // No modo demonstração, o HTTP é trocado pelo backend simulado em memória e o token fica só na memória.
@@ -33,7 +38,10 @@ class AppContainer(
     val demoMode: Boolean = platformDemoMode(),
     transport: HttpTransport = if (demoMode) FakeBackendTransport() else createHttpTransport(),
     store: KeyValueStore = if (demoMode) InMemoryKeyValueStore() else createKeyValueStore(),
-    baseUrl: String = if (demoMode) "demo://watchjobs" else AppConfig.baseUrl
+    baseUrl: String = if (demoMode) "demo://watchjobs" else AppConfig.baseUrl,
+    // Plataforma (decide se há landing) e o histórico do navegador (rotas por hash; só existe na web).
+    val platform: PlatformKind = currentPlatform,
+    val history: BrowserHistory? = createBrowserHistory()
 ) {
     val tokenStorage = TokenStorage(store, ApiJson)
     val api = ApiClient(transport, tokenStorage, baseUrl)
@@ -48,6 +56,7 @@ class AppContainer(
     val boardRepository = BoardRepository(api)
     val boardViewPreference = BoardViewPreference(store)
     val themePreference = ThemePreference(store).also { it.applySaved() }
+    val languagePreference = LanguagePreference(store).also { it.applySaved() }
     val analyticsRepository = AnalyticsRepository(api)
     val documentRepository = DocumentRepository(api)
 

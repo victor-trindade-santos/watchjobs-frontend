@@ -1,5 +1,6 @@
 package com.watchjobs
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,7 +85,6 @@ import com.watchjobs.ui.onboarding.TourOverlay
 import com.watchjobs.ui.onboarding.TourRegistry
 import com.watchjobs.ui.onboarding.defaultTourSteps
 import com.watchjobs.ui.profile.ProfileSetupScreen
-import com.watchjobs.ui.components.LoadingBox
 import com.watchjobs.viewmodel.ProfileSetupViewModel
 import com.watchjobs.viewmodel.BoardViewModel
 import com.watchjobs.viewmodel.DiscoverViewModel
@@ -92,11 +93,32 @@ import com.watchjobs.viewmodel.LinkedInImportViewModel
 import com.watchjobs.viewmodel.NotificationsViewModel
 import com.watchjobs.viewmodel.PreferencesViewModel
 import com.watchjobs.viewmodel.ProfileViewModel
+import com.watchjobs.i18n.I18n
+import com.watchjobs.i18n.LocalStrings
+import com.watchjobs.i18n.ProvideStrings
+import com.watchjobs.navigation.Routes
+import com.watchjobs.navigation.decideStart
+import com.watchjobs.navigation.isLegal
+import com.watchjobs.navigation.isPublic
+import com.watchjobs.navigation.normalizeRoute
+import com.watchjobs.navigation.routeFor
+import com.watchjobs.navigation.screenFor
+import com.watchjobs.navigation.signedOutScreen
+import com.watchjobs.navigation.withMinimumDuration
+import com.watchjobs.platform.PlatformKind
+import com.watchjobs.ui.landing.LandingScreen
+import com.watchjobs.ui.legal.LegalKind
+import com.watchjobs.ui.legal.LegalScreen
+import com.watchjobs.ui.splash.SplashScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Navegação por estado simples: a tela atual fica numa variável e um "when" decide o que mostrar.
 sealed interface Screen {
+    // Páginas públicas da web (landing e textos legais).
+    data object Landing : Screen
+    data object Privacy : Screen
+    data object Terms : Screen
     data class Login(val email: String = "") : Screen
     data class ForgotPassword(val email: String = "") : Screen
     data object Signup : Screen
@@ -131,92 +153,126 @@ private suspend fun AppContainer.entryScreen(): Screen {
 @Composable
 fun App(container: AppContainer = remember { AppContainer() }) {
     WatchJobsTheme {
-        var screen by remember {
-            mutableStateOf<Screen>(if (container.authRepository.isLoggedIn()) Screen.Starting else Screen.Login())
+        ProvideStrings(onSelectLanguage = container.languagePreference::set) {
+            AppRoot(container)
         }
-        val snackbarHostState = remember { SnackbarHostState() }
-        val scope = rememberCoroutineScope()
-        val center = remember { NotificationCenter(container.notificationRepository, scope) }
-        val centerState by center.state.collectAsState()
-        val tour = remember { TourRegistry() }
-        var tourVisible by remember { mutableStateOf(false) }
-        var tourChecked by remember { mutableStateOf(false) }
-        val navigate: (Screen, String?) -> Unit = { target, message ->
-            screen = target
-            if (message != null) {
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(message)
+    }
+}
+
+@Composable
+private fun AppRoot(container: AppContainer) {
+    // Toda abertura passa pela tela de carregamento, que decide o destino (app, landing ou login).
+    var screen by remember { mutableStateOf<Screen>(Screen.Starting) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val center = remember { NotificationCenter(container.notificationRepository, scope) }
+    val centerState by center.state.collectAsState()
+    val tour = remember { TourRegistry() }
+    var tourVisible by remember { mutableStateOf(false) }
+    var tourChecked by remember { mutableStateOf(false) }
+    val navigate: (Screen, String?) -> Unit = { target, message ->
+        screen = target
+        if (message != null) {
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
+
+    // Um 401 numa rota protegida apaga o token; aqui o app volta para a landing (web) ou o login.
+    LaunchedEffect(Unit) {
+        container.api.sessionExpired.collect { navigate(signedOutScreen(container.platform), I18n.strings.sessionExpired) }
+    }
+
+    // Web: a tela pública aparece no endereço (#/login, #/privacidade...) e o voltar/avançar do navegador funciona.
+    val history = container.history
+    var previousScreen by remember { mutableStateOf<Screen?>(null) }
+    LaunchedEffect(screen) {
+        if (history == null || screen == Screen.Starting) return@LaunchedEffect
+        val route = routeFor(screen)
+        if (normalizeRoute(history.route) != route) {
+            val from = previousScreen
+            val between = from != null && from != Screen.Starting && from.isPublic() && screen.isPublic()
+            if (between) history.push(route) else history.replace(route)
+        }
+        previousScreen = screen
+    }
+    DisposableEffect(history) {
+        val stop = history?.listen { changed ->
+            val route = normalizeRoute(changed)
+            if (screen == Screen.Starting || routeFor(screen) == route) return@listen
+            val target = screenFor(route)
+            when {
+                target != null && target.isLegal() -> navigate(target, null)
+                container.authRepository.isLoggedIn() ->
+                    if (screen.isPublic()) navigate(container.home(), null) else history.replace(Routes.APP)
+                else -> navigate(target ?: Screen.Landing, null)
+            }
+        }
+        onDispose { stop?.invoke() }
+    }
+
+    // 403 PROFILE_SETUP_REQUIRED em qualquer rota: volta para o assistente de perfil.
+    LaunchedEffect(Unit) {
+        container.api.profileSetupRequired.collect {
+            if (screen != Screen.ProfileSetup) navigate(Screen.ProfileSetup, "Conclua a configuração do perfil para continuar.")
+        }
+    }
+
+    // Sininho: consulta os avisos não lidos a cada minuto enquanto o usuário está logado.
+    val loggedIn = screen != Screen.Starting && !screen.isPublic()
+    val refreshUnread: () -> Unit = { center.refresh() }
+    LaunchedEffect(loggedIn) {
+        if (!loggedIn || container.demoMode) {
+            center.clear()
+            if (!loggedIn) {
+                tourChecked = false
+                tourVisible = false
+            }
+            return@LaunchedEffect
+        }
+        // Android com Firebase configurado: registra o aparelho para receber push.
+        requestPushToken { token ->
+            container.pushToken = token
+            scope.launch { runCatching { container.notificationRepository.registerDevice(token) } }
+        }
+        while (true) {
+            center.refreshCount()
+            delay(60_000)
+        }
+    }
+
+    // Tour guiado (F06): aparece sozinho uma vez, depois do assistente de perfil, sobre a página inicial.
+    val inApp = loggedIn && screen != Screen.Starting && screen != Screen.ProfileSetup
+    val startTour: () -> Unit = {
+        if (screen != container.home()) navigate(container.home(), null)
+        tourVisible = true
+    }
+    LaunchedEffect(inApp) {
+        if (!inApp || container.demoMode || tourChecked) return@LaunchedEffect
+        tourChecked = true
+        val status = runCatching { container.profileRepository.onboarding() }.getOrNull()
+        if (status != null && !status.completed) startTour()
+    }
+
+    Box(Modifier.fillMaxSize().background(WatchJobsColors.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        ProvideTour(tour) {
+            Column(Modifier.fillMaxSize()) {
+                if (container.demoMode && screen != Screen.Starting && screen != Screen.Landing) DemoBanner()
+                ScreenHost(screen) { current ->
+                    AppScreen(current, container, navigate, scope, centerState.unread, refreshUnread, center, centerState, startTour)
                 }
             }
         }
-
-        // Um 401 numa rota protegida apaga o token; aqui o app volta para o login.
-        LaunchedEffect(Unit) {
-            container.api.sessionExpired.collect { navigate(Screen.Login(), "Sua sessão expirou. Entre novamente.") }
-        }
-
-        // 403 PROFILE_SETUP_REQUIRED em qualquer rota: volta para o assistente de perfil.
-        LaunchedEffect(Unit) {
-            container.api.profileSetupRequired.collect {
-                if (screen != Screen.ProfileSetup) navigate(Screen.ProfileSetup, "Conclua a configuração do perfil para continuar.")
+        if (tourVisible && inApp) {
+            TourOverlay(tour, defaultTourSteps) { _ ->
+                tourVisible = false
+                scope.launch { runCatching { container.profileRepository.completeOnboarding() } }
             }
         }
-
-        // Sininho: consulta os avisos não lidos a cada minuto enquanto o usuário está logado.
-        val loggedIn = screen !is Screen.Login && screen !is Screen.Signup && screen !is Screen.ForgotPassword
-        val refreshUnread: () -> Unit = { center.refresh() }
-        LaunchedEffect(loggedIn) {
-            if (!loggedIn || container.demoMode) {
-                center.clear()
-                if (!loggedIn) {
-                    tourChecked = false
-                    tourVisible = false
-                }
-                return@LaunchedEffect
-            }
-            // Android com Firebase configurado: registra o aparelho para receber push.
-            requestPushToken { token ->
-                container.pushToken = token
-                scope.launch { runCatching { container.notificationRepository.registerDevice(token) } }
-            }
-            while (true) {
-                center.refreshCount()
-                delay(60_000)
-            }
-        }
-
-        // Tour guiado (F06): aparece sozinho uma vez, depois do assistente de perfil, sobre a página inicial.
-        val inApp = loggedIn && screen != Screen.Starting && screen != Screen.ProfileSetup
-        val startTour: () -> Unit = {
-            if (screen != container.home()) navigate(container.home(), null)
-            tourVisible = true
-        }
-        LaunchedEffect(inApp) {
-            if (!inApp || container.demoMode || tourChecked) return@LaunchedEffect
-            tourChecked = true
-            val status = runCatching { container.profileRepository.onboarding() }.getOrNull()
-            if (status != null && !status.completed) startTour()
-        }
-
-        Box(Modifier.fillMaxSize().background(WatchJobsColors.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-            ProvideTour(tour) {
-                Column(Modifier.fillMaxSize()) {
-                    if (container.demoMode) DemoBanner()
-                    ScreenHost(screen) { current ->
-                        AppScreen(current, container, navigate, scope, centerState.unread, refreshUnread, center, centerState, startTour)
-                    }
-                }
-            }
-            if (tourVisible && inApp) {
-                TourOverlay(tour, defaultTourSteps) { _ ->
-                    tourVisible = false
-                    scope.launch { runCatching { container.profileRepository.completeOnboarding() } }
-                }
-            }
-            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(20.dp)) { data ->
-                Snackbar(data, shape = RectangleShape, containerColor = WatchJobsColors.Ink, contentColor = WatchJobsColors.White)
-            }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(20.dp)) { data ->
+            Snackbar(data, shape = RectangleShape, containerColor = WatchJobsColors.Ink, contentColor = WatchJobsColors.White)
         }
     }
 }
@@ -256,36 +312,50 @@ private fun AppScreen(
             container.authRepository.logout()
             container.jobSearchQuery = JobSearchQuery()
             container.feedQuery = FeedQuery()
-            navigate(Screen.Login(), "Você saiu da conta.")
+            navigate(signedOutScreen(container.platform), I18n.strings.signedOut)
         }
     }
+    val strings = LocalStrings.current
+    // Só a web tem landing: lá, o logo das telas de entrada volta para ela.
+    val onHome: (() -> Unit)? = if (container.platform == PlatformKind.WEB) ({ navigate(Screen.Landing, null) }) else null
+    val leaveLegal: () -> Unit = {
+        navigate(if (container.authRepository.isLoggedIn()) container.home() else signedOutScreen(container.platform), null)
+    }
     when (current) {
+        Screen.Landing -> LandingScreen(
+            onLogin = { navigate(Screen.Login(), null) },
+            onSignup = { navigate(Screen.Signup, null) },
+            onOpenLegal = { kind -> navigate(if (kind == LegalKind.PRIVACY) Screen.Privacy else Screen.Terms, null) },
+            onToggleTheme = { container.themePreference.toggle() }
+        )
+        Screen.Privacy -> LegalScreen(LegalKind.PRIVACY, onBack = leaveLegal)
+        Screen.Terms -> LegalScreen(LegalKind.TERMS, onBack = leaveLegal)
         is Screen.Login -> LoginScreen(
             viewModel = viewModel { LoginViewModel(container.authRepository, current.email) },
             onLoggedIn = { scope.launch { navigate(container.entryScreen(), null) } },
             onCreateAccount = { navigate(Screen.Signup, null) },
-            onForgotPassword = { navigate(Screen.ForgotPassword(current.email), null) }
+            onForgotPassword = { navigate(Screen.ForgotPassword(current.email), null) },
+            onHome = onHome
         )
         is Screen.ForgotPassword -> ForgotPasswordScreen(
             viewModel = viewModel { ForgotPasswordViewModel(container.authRepository, current.email) },
-            onDone = { email -> navigate(Screen.Login(email), "Senha redefinida. Entre com a nova senha.") },
-            onBackToLogin = { navigate(Screen.Login(current.email), null) }
+            onDone = { email -> navigate(Screen.Login(email), strings.passwordWasReset) },
+            onBackToLogin = { navigate(Screen.Login(current.email), null) },
+            onHome = onHome
         )
         Screen.Signup -> SignupScreen(
             viewModel = viewModel { SignupViewModel(container.authRepository) },
             onSignedUp = { email, loggedIn ->
                 if (loggedIn) {
-                    scope.launch { navigate(container.entryScreen(), "Conta criada. Bem-vindo ao WatchJobs!") }
+                    scope.launch { navigate(container.entryScreen(), strings.accountCreatedWelcome) }
                 } else {
-                    navigate(Screen.Login(email), "Conta criada. Entre com a sua senha.")
+                    navigate(Screen.Login(email), strings.accountCreatedLogin)
                 }
             },
-            onBackToLogin = { navigate(Screen.Login(), null) }
+            onBackToLogin = { navigate(Screen.Login(), null) },
+            onHome = onHome
         )
-        Screen.Starting -> {
-            LaunchedEffect(Unit) { navigate(container.entryScreen(), null) }
-            LoadingBox(Modifier.fillMaxSize())
-        }
+        Screen.Starting -> StartingScreen(container, center, navigate)
         Screen.ProfileSetup -> ProfileSetupScreen(
             viewModel = viewModel { ProfileSetupViewModel(container.profileRepository) },
             profileViewModel = viewModel { ProfileViewModel(container.profileRepository, container.catalogRepository) },
@@ -457,11 +527,39 @@ private fun AppScreen(
             viewModel = viewModel { DeleteAccountViewModel(container.authRepository) },
             onDeleted = {
                 showDeleteAccount = false
-                navigate(Screen.Login(), "Conta excluída.")
+                navigate(signedOutScreen(container.platform), I18n.strings.accountDeleted)
             },
             onDismiss = { showDeleteAccount = false }
         )
     }
+}
+
+// Abertura: verifica a sessão, carrega o perfil e os dados iniciais (etapas reais da barra de progresso),
+// fica pelo menos 600 ms na tela e então decide o destino conforme a plataforma e o endereço.
+@Composable
+private fun StartingScreen(container: AppContainer, center: NotificationCenter, navigate: (Screen, String?) -> Unit) {
+    val strings = LocalStrings.current
+    var step by remember { mutableIntStateOf(0) }
+    val progress by animateFloatAsState(step / 3f)
+    val status = when (step) {
+        0 -> strings.splashSession
+        1 -> strings.splashProfile
+        2 -> strings.splashData
+        else -> strings.splashReady
+    }
+    LaunchedEffect(Unit) {
+        val target = withMinimumDuration {
+            val loggedIn = container.authRepository.isLoggedIn()
+            step = 1
+            val appScreen = if (loggedIn) container.entryScreen() else container.home()
+            step = 2
+            if (loggedIn && !container.demoMode) runCatching { center.loadCount() }
+            step = 3
+            decideStart(container.authRepository.isLoggedIn(), container.platform, container.history?.route, appScreen)
+        }
+        navigate(target, null)
+    }
+    SplashScreen(container.platform, progress, status)
 }
 
 // Cada tela ganha o seu próprio ViewModelStore, que é limpo ao sair dela (os ViewModels são descartados).

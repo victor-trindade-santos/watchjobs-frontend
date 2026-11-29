@@ -143,7 +143,8 @@ fun LabeledTextField(
     tag: String = label
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
-    val hint = placeholder ?: if (isPassword) "Digite a sua senha" else null
+    val strings = com.watchjobs.i18n.LocalStrings.current
+    val hint = placeholder ?: if (isPassword) strings.passwordPlaceholder else null
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel(label, color = WatchJobsColors.Muted)
         OutlinedTextField(
@@ -161,7 +162,7 @@ fun LabeledTextField(
                         onClick = { passwordVisible = !passwordVisible },
                         modifier = Modifier
                             .testTag("${tag}Toggle")
-                            .semantics { contentDescription = if (passwordVisible) "Ocultar senha" else "Mostrar senha" }
+                            .semantics { contentDescription = if (passwordVisible) strings.hidePassword else strings.showPassword }
                     ) {
                         EyeIcon(open = passwordVisible, color = WatchJobsColors.Muted)
                     }

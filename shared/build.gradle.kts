@@ -89,4 +89,7 @@ kotlin {
 // Permite apontar o teste integrado para outro backend: gradlew :shared:jvmTest -Pwatchjobs.baseUrl=http://localhost:8082
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("watchjobs.baseUrl").orNull?.let { systemProperty("watchjobs.baseUrl", it) }
+    // Os testes de tela esperam os textos em português, qualquer que seja o idioma da máquina.
+    systemProperty("user.language", "pt")
+    systemProperty("user.country", "BR")
 }

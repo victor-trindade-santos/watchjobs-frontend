@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.watchjobs.i18n.LocalStrings
 import com.watchjobs.ui.components.ErrorBanner
 import com.watchjobs.ui.components.GhostButton
 import com.watchjobs.ui.components.Hairline
@@ -32,38 +33,37 @@ import com.watchjobs.viewmodel.ForgotPasswordViewModel
 import com.watchjobs.viewmodel.LoginViewModel
 import com.watchjobs.viewmodel.SignupViewModel
 
+// onHome (só na web): a logo leva de volta à landing.
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
     onLoggedIn: () -> Unit,
     onCreateAccount: () -> Unit,
-    onForgotPassword: () -> Unit
+    onForgotPassword: () -> Unit,
+    onHome: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
-    AuthLayout {
-        SectionLabel("Entrar", color = WatchJobsColors.Red)
+    val s = LocalStrings.current
+    AuthLayout(onHome) {
+        SectionLabel(s.loginKicker, color = WatchJobsColors.Red)
         Spacer(Modifier.height(10.dp))
-        Text("Bem-vindo de volta.", style = MaterialTheme.typography.headlineLarge)
+        Text(s.loginTitle, style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(6.dp))
-        Text(
-            "Acesse sua conta para acompanhar suas vagas e candidaturas.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = WatchJobsColors.Muted
-        )
+        Text(s.loginSubtitle, style = MaterialTheme.typography.bodyLarge, color = WatchJobsColors.Muted)
         Spacer(Modifier.height(28.dp))
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             state.error?.let { ErrorBanner(it) }
             LabeledTextField(
-                label = "E-mail",
+                label = s.emailLabel,
                 value = state.email,
                 onValueChange = viewModel::onEmailChange,
                 error = state.fieldErrors["email"],
-                placeholder = "Digite o seu e-mail",
+                placeholder = s.emailPlaceholder,
                 keyboardType = KeyboardType.Email,
                 tag = "loginEmail"
             )
             LabeledTextField(
-                label = "Senha",
+                label = s.passwordLabel,
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
                 error = state.fieldErrors["password"],
@@ -71,13 +71,13 @@ fun LoginScreen(
                 tag = "loginPassword"
             )
             PrimaryButton(
-                text = "Entrar",
+                text = s.loginButton,
                 onClick = { viewModel.submit(onLoggedIn) },
                 loading = state.loading,
                 modifier = Modifier.fillMaxWidth().testTag("loginButton")
             )
             GhostButton(
-                "Esqueci minha senha",
+                s.forgotPassword,
                 onForgotPassword,
                 modifier = Modifier.fillMaxWidth().testTag("forgotPassword")
             )
@@ -85,11 +85,11 @@ fun LoginScreen(
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Hairline(Modifier.weight(1f))
-            Text("  AINDA NÃO TEM CONTA?  ", style = MaterialTheme.typography.labelSmall, color = WatchJobsColors.Muted)
+            Text("  ${s.noAccount}  ", style = MaterialTheme.typography.labelSmall, color = WatchJobsColors.Muted)
             Hairline(Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
-        SecondaryButton("Criar conta", onCreateAccount, modifier = Modifier.fillMaxWidth().testTag("goToSignup"))
+        SecondaryButton(s.createAccount, onCreateAccount, modifier = Modifier.fillMaxWidth().testTag("goToSignup"))
     }
 }
 
@@ -97,23 +97,25 @@ fun LoginScreen(
 fun SignupScreen(
     viewModel: SignupViewModel,
     onSignedUp: (email: String, loggedIn: Boolean) -> Unit,
-    onBackToLogin: () -> Unit
+    onBackToLogin: () -> Unit,
+    onHome: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
     val form = state.form
     val errors = state.fieldErrors
-    AuthLayout {
-        SectionLabel("Criar conta", color = WatchJobsColors.Red)
+    val s = LocalStrings.current
+    AuthLayout(onHome) {
+        SectionLabel(s.signupKicker, color = WatchJobsColors.Red)
         Spacer(Modifier.height(10.dp))
-        Text("Comece a acompanhar suas vagas.", style = MaterialTheme.typography.headlineLarge)
+        Text(s.signupTitle, style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(6.dp))
-        Text("Leva menos de um minuto.", style = MaterialTheme.typography.bodyLarge, color = WatchJobsColors.Muted)
+        Text(s.signupSubtitle, style = MaterialTheme.typography.bodyLarge, color = WatchJobsColors.Muted)
         Spacer(Modifier.height(24.dp))
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             state.error?.let { ErrorBanner(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LabeledTextField(
-                    label = "Nome",
+                    label = s.firstName,
                     value = form.firstName,
                     onValueChange = { v -> viewModel.update("firstName") { it.copy(firstName = v) } },
                     error = errors["firstName"],
@@ -121,7 +123,7 @@ fun SignupScreen(
                     tag = "signupFirstName"
                 )
                 LabeledTextField(
-                    label = "Sobrenome",
+                    label = s.lastName,
                     value = form.lastName,
                     onValueChange = { v -> viewModel.update("lastName") { it.copy(lastName = v) } },
                     error = errors["lastName"],
@@ -130,26 +132,26 @@ fun SignupScreen(
                 )
             }
             LabeledTextField(
-                label = "Data de nascimento",
+                label = s.birthDate,
                 value = form.birthDate,
                 onValueChange = { v -> viewModel.update("birthDate") { it.copy(birthDate = v) } },
                 error = errors["birthDate"],
-                placeholder = "dd/mm/aaaa",
+                placeholder = s.birthDatePlaceholder,
                 keyboardType = KeyboardType.Number,
                 tag = "signupBirthDate"
             )
             LabeledTextField(
-                label = "E-mail",
+                label = s.emailLabel,
                 value = form.email,
                 onValueChange = { v -> viewModel.update("email") { it.copy(email = v) } },
                 error = errors["email"],
-                placeholder = "Digite o seu e-mail",
+                placeholder = s.emailPlaceholder,
                 keyboardType = KeyboardType.Email,
                 tag = "signupEmail"
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LabeledTextField(
-                    label = "Senha",
+                    label = s.passwordLabel,
                     value = form.password,
                     onValueChange = { v -> viewModel.update("password") { it.copy(password = v) } },
                     error = errors["password"],
@@ -158,7 +160,7 @@ fun SignupScreen(
                     tag = "signupPassword"
                 )
                 LabeledTextField(
-                    label = "Confirmar senha",
+                    label = s.confirmPassword,
                     value = form.confirmPassword,
                     onValueChange = { v -> viewModel.update("confirmPassword") { it.copy(confirmPassword = v) } },
                     error = errors["confirmPassword"],
@@ -167,27 +169,23 @@ fun SignupScreen(
                     tag = "signupConfirmPassword"
                 )
             }
-            Text(
-                "Mínimo de 8 caracteres, com pelo menos uma letra e um número.",
-                style = MaterialTheme.typography.bodySmall,
-                color = WatchJobsColors.Muted
-            )
+            Text(s.passwordRule, style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryButton(
-                    text = "Cadastrar",
+                    text = s.signupButton,
                     onClick = { viewModel.submit(onSignedUp) },
                     loading = state.loading,
                     modifier = Modifier.weight(1f).testTag("signupButton")
                 )
                 SecondaryButton(
-                    text = "Limpar Campos",
+                    text = s.clearFields,
                     onClick = viewModel::clear,
                     modifier = Modifier.weight(1f).testTag("signupClear")
                 )
             }
         }
         Spacer(Modifier.height(20.dp))
-        GhostButton("Já tenho conta · Entrar", onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally))
+        GhostButton(s.haveAccount, onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -195,45 +193,43 @@ fun SignupScreen(
 fun ForgotPasswordScreen(
     viewModel: ForgotPasswordViewModel,
     onDone: (String) -> Unit,
-    onBackToLogin: () -> Unit
+    onBackToLogin: () -> Unit,
+    onHome: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
-    AuthLayout {
-        SectionLabel("Recuperar senha", color = WatchJobsColors.Red)
+    val s = LocalStrings.current
+    AuthLayout(onHome) {
+        SectionLabel(s.forgotKicker, color = WatchJobsColors.Red)
         Spacer(Modifier.height(10.dp))
         Text(
-            if (state.step == 1) "Informe o e-mail da conta." else "Digite o código e a nova senha.",
+            if (state.step == 1) s.forgotTitleEmail else s.forgotTitleCode,
             style = MaterialTheme.typography.headlineLarge
         )
         Spacer(Modifier.height(6.dp))
-        Text(
-            "Se o e-mail existir, enviamos um código de 6 dígitos. Ele vale por 15 minutos.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = WatchJobsColors.Muted
-        )
+        Text(s.forgotInfo, style = MaterialTheme.typography.bodyLarge, color = WatchJobsColors.Muted)
         Spacer(Modifier.height(28.dp))
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             state.error?.let { ErrorBanner(it) }
             state.info?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = WatchJobsColors.Ink) }
             if (state.step == 1) {
                 LabeledTextField(
-                    label = "E-mail",
+                    label = s.emailLabel,
                     value = state.email,
                     onValueChange = viewModel::onEmailChange,
                     error = state.fieldErrors["email"],
-                    placeholder = "Digite o seu e-mail",
+                    placeholder = s.emailPlaceholder,
                     keyboardType = KeyboardType.Email,
                     tag = "forgotEmail"
                 )
                 PrimaryButton(
-                    text = "Enviar código",
+                    text = s.sendCode,
                     onClick = viewModel::requestCode,
                     loading = state.loading,
                     modifier = Modifier.fillMaxWidth().testTag("forgotSend")
                 )
             } else {
                 LabeledTextField(
-                    label = "Código",
+                    label = s.code,
                     value = state.code,
                     onValueChange = viewModel::onCodeChange,
                     error = state.fieldErrors["code"],
@@ -242,7 +238,7 @@ fun ForgotPasswordScreen(
                     tag = "forgotCode"
                 )
                 LabeledTextField(
-                    label = "Nova senha",
+                    label = s.newPassword,
                     value = state.password,
                     onValueChange = viewModel::onPasswordChange,
                     error = state.fieldErrors["newPassword"],
@@ -250,20 +246,16 @@ fun ForgotPasswordScreen(
                     tag = "forgotPasswordNew"
                 )
                 LabeledTextField(
-                    label = "Confirmar senha",
+                    label = s.confirmPassword,
                     value = state.confirmPassword,
                     onValueChange = viewModel::onConfirmChange,
                     error = state.fieldErrors["confirmPassword"],
                     isPassword = true,
                     tag = "forgotPasswordConfirm"
                 )
-                Text(
-                    "Mínimo de 8 caracteres, com pelo menos uma letra e um número.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = WatchJobsColors.Muted
-                )
+                Text(s.passwordRule, style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
                 PrimaryButton(
-                    text = "Redefinir senha",
+                    text = s.resetPassword,
                     onClick = { viewModel.reset(onDone) },
                     loading = state.loading,
                     modifier = Modifier.fillMaxWidth().testTag("forgotReset")
@@ -271,7 +263,7 @@ fun ForgotPasswordScreen(
             }
         }
         Spacer(Modifier.height(20.dp))
-        GhostButton("Voltar ao login", onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally))
+        GhostButton(s.backToLogin, onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

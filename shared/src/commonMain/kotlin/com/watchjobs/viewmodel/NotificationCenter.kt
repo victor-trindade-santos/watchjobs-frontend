@@ -26,9 +26,12 @@ class NotificationCenter(
     val state: StateFlow<NotificationCenterState> = mutableState.asStateFlow()
 
     fun refreshCount() {
-        scope.launch {
-            runCatching { repository.unreadCount() }.onSuccess { count -> mutableState.update { it.copy(unread = count) } }
-        }
+        scope.launch { loadCount() }
+    }
+
+    // Versão que espera a resposta: usada na abertura do app para já chegar com o sininho atualizado.
+    suspend fun loadCount() {
+        runCatching { repository.unreadCount() }.onSuccess { count -> mutableState.update { it.copy(unread = count) } }
     }
 
     fun refresh() {
