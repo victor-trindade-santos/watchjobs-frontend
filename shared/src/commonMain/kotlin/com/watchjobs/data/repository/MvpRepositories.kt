@@ -2,6 +2,9 @@ package com.watchjobs.data.repository
 
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
+import com.watchjobs.model.AffirmativeProfile
+import com.watchjobs.model.AffirmativeProfileRequest
+import com.watchjobs.model.ConsentEvent
 import com.watchjobs.model.Analytics
 import com.watchjobs.model.BaseResume
 import com.watchjobs.model.DocumentDetail
@@ -92,6 +95,18 @@ class ProfileRepository(private val api: ApiClient) {
     suspend fun savePreferences(request: PreferencesRequest): Preferences = api.put("/profile/preferences", request)
 
     suspend fun suggestion(): PreferencesSuggestion = api.get("/profile/preferences/suggestion")
+
+    // 204 quando nada foi informado ou o consentimento foi retirado.
+    suspend fun affirmative(): AffirmativeProfile? {
+        val body = api.request("GET", "/profile/affirmative", null)
+        return if (body.isBlank()) null else ApiJson.decodeFromString(AffirmativeProfile.serializer(), body)
+    }
+
+    suspend fun saveAffirmative(request: AffirmativeProfileRequest): AffirmativeProfile = api.put("/profile/affirmative", request)
+
+    suspend fun deleteAffirmative() = api.delete("/profile/affirmative")
+
+    suspend fun affirmativeConsents(): List<ConsentEvent> = api.get("/profile/affirmative/consents")
 
     suspend fun summary(): ProfileSummary = api.get("/profile/summary")
 

@@ -7,7 +7,7 @@ import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
 import com.watchjobs.data.remote.HttpResult
-import com.watchjobs.data.remote.HttpTransport
+import com.watchjobs.data.remote.scriptedEngine
 import com.watchjobs.data.repository.AuthRepository
 import com.watchjobs.model.User
 import kotlinx.coroutines.runBlocking
@@ -26,8 +26,8 @@ class LogoutAfterRefreshTest {
     @Test
     fun logoutWithExpiredAccessRevokesTheRotatedRefreshToken() = runBlocking {
         val revoked = mutableListOf<String>()
-        val transport = object : HttpTransport {
-            override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult =
+        val transport = object {
+            suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult =
                 when {
                     url.endsWith("/auth/refresh") ->
                         HttpResult(200, ApiJson.encodeToString(AuthResponse.serializer(), auth("access-new", "refresh-new")))
@@ -46,7 +46,7 @@ class LogoutAfterRefreshTest {
         }
         val storage = TokenStorage(InMemoryKeyValueStore(), ApiJson)
         storage.save(auth("access-old", "refresh-old"))
-        val repository = AuthRepository(ApiClient(transport, storage, "http://test"), storage)
+        val repository = AuthRepository(ApiClient(scriptedEngine(transport::send), storage, "http://test"), storage)
 
         repository.logout()
 

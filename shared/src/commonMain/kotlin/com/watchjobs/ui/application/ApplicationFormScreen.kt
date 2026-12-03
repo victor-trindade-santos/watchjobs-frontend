@@ -12,8 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,19 +29,17 @@ import com.watchjobs.ui.components.Panel
 import com.watchjobs.ui.components.PrimaryButton
 import com.watchjobs.ui.components.SecondaryButton
 import com.watchjobs.ui.theme.WatchJobsColors
-import com.watchjobs.viewmodel.ApplicationFormViewModel
+import com.watchjobs.viewmodel.ApplicationViewModel
 
 @Composable
 fun ApplicationFormScreen(
-    viewModel: ApplicationFormViewModel,
+    viewModel: ApplicationViewModel,
     onSaved: (String) -> Unit,
     onCancel: () -> Unit,
     onNewSavedJob: () -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
-    val form = state.form
-    val errors = state.fieldErrors
-    val title = if (state.isEdit) "Editar candidatura" else "Nova candidatura"
+    val errors = viewModel.fieldErrors
+    val title = if (viewModel.isEdit) "Editar candidatura" else "Nova candidatura"
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
         PageContainer {
@@ -54,12 +50,12 @@ fun ApplicationFormScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = WatchJobsColors.Muted
             )
-            if (state.loading) {
+            if (viewModel.formLoading) {
                 LoadingBox()
                 return@PageContainer
             }
             Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                state.error?.let { ErrorBanner(it) }
+                viewModel.formError?.let { ErrorBanner(it) }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val wide = maxWidth >= 860.dp
                     val main: @Composable (Modifier) -> Unit = { modifier ->
@@ -67,18 +63,18 @@ fun ApplicationFormScreen(
                             Panel("Vaga") {
                                 DropdownField(
                                     label = "Vaga *",
-                                    options = state.availableJobs,
-                                    selected = form.savedJob,
+                                    options = viewModel.availableJobs,
+                                    selected = viewModel.savedJob,
                                     optionLabel = { "${it.positionRole} — ${it.organizationName}" },
-                                    onSelect = { v -> viewModel.update("savedJobId") { it.copy(savedJob = v) } },
+                                    onSelect = viewModel::onSavedJob,
                                     error = errors["savedJobId"],
                                     allowEmpty = false,
-                                    enabled = !state.isEdit,
+                                    enabled = !viewModel.isEdit,
                                     tag = "appJob"
                                 )
                                 when {
-                                    state.isEdit -> Text("A vaga não muda depois que a candidatura é criada.", style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
-                                    state.availableJobs.isEmpty() -> {
+                                    viewModel.isEdit -> Text("A vaga não muda depois que a candidatura é criada.", style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
+                                    viewModel.availableJobs.isEmpty() -> {
                                         Text("Todas as suas vagas já têm candidatura. Salve uma vaga nova primeiro.", style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
                                         SecondaryButton("+ Nova vaga", onNewSavedJob)
                                     }
@@ -87,38 +83,38 @@ fun ApplicationFormScreen(
                             }
                             Panel("Processo") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    DropdownField("Etapa *", state.stages, form.stage, { it.name }, { v -> viewModel.update("stageId") { it.copy(stage = v) } }, Modifier.weight(1f), error = errors["stageId"], allowEmpty = false, tag = "appStage")
-                                    DropdownField("Status *", SavedJobStatus.applicationStatuses, form.status, { it.label }, { v -> viewModel.update("status") { it.copy(status = v) } }, Modifier.weight(1f), error = errors["status"], allowEmpty = false, tag = "appStatus")
+                                    DropdownField("Etapa *", viewModel.stages, viewModel.stage, { it.name }, viewModel::onStage, Modifier.weight(1f), error = errors["stageId"], allowEmpty = false, tag = "appStage")
+                                    DropdownField("Status *", SavedJobStatus.applicationStatuses, viewModel.status, { it.label }, viewModel::onStatus, Modifier.weight(1f), error = errors["status"], allowEmpty = false, tag = "appStatus")
                                 }
                             }
                             Panel("Datas") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    LabeledTextField("Início *", form.applicationDate, { v -> viewModel.update("applicationDate") { it.copy(applicationDate = v) } }, Modifier.weight(1f), error = errors["applicationDate"], placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Number, tag = "appDate")
-                                    LabeledTextField("Término", form.endDate, { v -> viewModel.update("endDate") { it.copy(endDate = v) } }, Modifier.weight(1f), error = errors["endDate"], placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Number, tag = "appEndDate")
+                                    LabeledTextField("Início *", viewModel.applicationDate, viewModel::onApplicationDate, Modifier.weight(1f), error = errors["applicationDate"], placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Number, tag = "appDate")
+                                    LabeledTextField("Término", viewModel.endDate, viewModel::onEndDate, Modifier.weight(1f), error = errors["endDate"], placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Number, tag = "appEndDate")
                                 }
-                                LabeledTextField("Próxima entrevista", form.interviewAt, { v -> viewModel.update("interviewAt") { it.copy(interviewAt = v) } }, error = errors["interviewAt"], placeholder = "dd/mm/aaaa hh:mm", tag = "appInterview")
+                                LabeledTextField("Próxima entrevista", viewModel.interviewAt, viewModel::onInterviewAt, error = errors["interviewAt"], placeholder = "dd/mm/aaaa hh:mm", tag = "appInterview")
                             }
                             Panel("Anotações") {
-                                LabeledTextField("Notas", form.notes, { v -> viewModel.update("notes") { it.copy(notes = v) } }, error = errors["notes"], singleLine = false, minLines = 3, tag = "appNotes")
-                                LabeledTextField("Feedback", form.feedback, { v -> viewModel.update("feedback") { it.copy(feedback = v) } }, error = errors["feedback"], singleLine = false, minLines = 3, tag = "appFeedback")
+                                LabeledTextField("Notas", viewModel.notes, viewModel::onNotes, error = errors["notes"], singleLine = false, minLines = 3, tag = "appNotes")
+                                LabeledTextField("Feedback", viewModel.feedback, viewModel::onFeedback, error = errors["feedback"], singleLine = false, minLines = 3, tag = "appFeedback")
                             }
                         }
                     }
                     val side: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Panel("Resumo") {
-                                Text(form.savedJob?.positionRole ?: "Escolha uma vaga", style = MaterialTheme.typography.titleLarge)
-                                Text(form.savedJob?.organizationName ?: "", style = MaterialTheme.typography.bodyMedium, color = WatchJobsColors.Muted)
+                                Text(viewModel.savedJob?.positionRole ?: "Escolha uma vaga", style = MaterialTheme.typography.titleLarge)
+                                Text(viewModel.savedJob?.organizationName ?: "", style = MaterialTheme.typography.bodyMedium, color = WatchJobsColors.Muted)
                                 Text(
-                                    listOfNotNull(form.stage?.name, form.status?.label).joinToString(" · "),
+                                    listOfNotNull(viewModel.stage?.name, viewModel.status?.label).joinToString(" · "),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = WatchJobsColors.Red
                                 )
                             }
-                            PrimaryButton("Gravar", { viewModel.save(onSaved) }, Modifier.fillMaxWidth().testTag("saveButton"), loading = state.saving)
-                            SecondaryButton("Limpar Campos", viewModel::clear, Modifier.fillMaxWidth().testTag("clearButton"))
-                            if (state.isEdit) {
-                                SecondaryButton("Excluir candidatura", viewModel::requestDelete, Modifier.fillMaxWidth().testTag("deleteButton"))
+                            PrimaryButton("Gravar", { viewModel.gravar(onSaved) }, Modifier.fillMaxWidth().testTag("saveButton"), loading = viewModel.saving)
+                            SecondaryButton("Limpar Campos", viewModel::limparCampos, Modifier.fillMaxWidth().testTag("clearButton"))
+                            if (viewModel.isEdit) {
+                                SecondaryButton("Excluir candidatura", viewModel::pedirExclusaoDoFormulario, Modifier.fillMaxWidth().testTag("deleteButton"))
                             }
                             GhostButton("Cancelar", onCancel, Modifier.fillMaxWidth())
                         }
@@ -139,13 +135,13 @@ fun ApplicationFormScreen(
         }
     }
 
-    if (state.showDeleteConfirm) {
+    if (viewModel.showDeleteConfirm) {
         ConfirmDialog(
             title = "Excluir candidatura?",
             message = "A candidatura será excluída e a vaga voltará para Salva.",
             confirmText = "Excluir",
-            onConfirm = { viewModel.confirmDelete(onSaved) },
-            onDismiss = viewModel::cancelDelete
+            onConfirm = { viewModel.editingId?.let { id -> viewModel.apagar(id, onSaved) } },
+            onDismiss = viewModel::cancelarExclusao
         )
     }
 }

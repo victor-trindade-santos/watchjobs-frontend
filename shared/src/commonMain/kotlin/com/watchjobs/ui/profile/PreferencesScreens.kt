@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,9 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.watchjobs.model.COUNTRY_OPTIONS
 import com.watchjobs.model.ExperienceLevel
 import com.watchjobs.model.JobType
 import com.watchjobs.model.PreferredWorkMode
+import com.watchjobs.model.RemoteScope
+import com.watchjobs.model.countryName
 import com.watchjobs.model.importStatusLabel
 import com.watchjobs.ui.components.Breadcrumb
 import com.watchjobs.ui.components.DropdownField
@@ -102,6 +107,40 @@ fun PreferencesScreen(viewModel: PreferencesViewModel, onBack: () -> Unit, onSav
                     LabeledTextField("Cidade", form.city, { v -> viewModel.update { it.copy(city = v) } }, Modifier.widthIn(min = 180.dp, max = 240.dp))
                     LabeledTextField("Estado", form.state, { v -> viewModel.update { it.copy(state = v) } }, Modifier.widthIn(min = 100.dp, max = 140.dp))
                     LabeledTextField("País", form.country, { v -> viewModel.update { it.copy(country = v.take(2)) } }, Modifier.widthIn(min = 80.dp, max = 120.dp))
+                }
+                Panel("Onde procurar") {
+                    Text("Países-alvo", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("targetCountries")) {
+                        form.targetCountries.forEach { code -> Tag("${countryName(code)}  ×", Modifier.clickable { viewModel.removeCountry(code) }.testTag("country_$code")) }
+                    }
+                    DropdownField("Adicionar país", COUNTRY_OPTIONS.filter { it.code !in form.targetCountries }, null, { it.name },
+                        { v -> v?.let { viewModel.addCountry(it.code) } }, Modifier.widthIn(min = 200.dp, max = 280.dp),
+                        error = state.fieldErrors["targetCountries"], allowEmpty = false, emptyLabel = "Escolher país",
+                        enabled = form.targetCountries.size < 3, tag = "addTargetCountry")
+                    Text("Até 3 países. Sem países, usamos o país do seu local.", style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted)
+                    Text("Vagas remotas", style = MaterialTheme.typography.labelLarge)
+                    RemoteScope.entries.forEach { scope ->
+                        Row(Modifier.clickable { viewModel.setRemoteScope(scope) }.testTag("remoteScope_${scope.name}"), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = form.remoteScope == scope, onClick = { viewModel.setRemoteScope(scope) },
+                                colors = RadioButtonDefaults.colors(selectedColor = WatchJobsColors.Red))
+                            Text(scope.label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Text(
+                        if (form.remoteScope == RemoteScope.GLOBAL) "Remotas de qualquer país aparecem."
+                        else "Remotas de outros países, ou sem país informado, não aparecem na busca, no feed nem nos avisos.",
+                        style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted
+                    )
+                    Text("Idiomas considerados", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        if (state.fluentLanguages.isEmpty()) "Nenhum idioma com nível intermediário (B1) ou mais: consideramos só Português."
+                        else state.fluentLanguages.joinToString(", "),
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("fluentLanguages")
+                    )
+                    Text(
+                        "Vagas em outros idiomas só aparecem para completar a lista, no fim. Ajuste em Perfil > Idiomas.",
+                        style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted
+                    )
                 }
                 Panel("Skills que você quer ver nas vagas") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

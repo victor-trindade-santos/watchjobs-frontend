@@ -22,13 +22,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -54,7 +53,7 @@ import com.watchjobs.ui.components.SectionLabel
 import com.watchjobs.ui.theme.WatchJobsColors
 import com.watchjobs.util.toBr
 import com.watchjobs.util.toShortWeekday
-import com.watchjobs.viewmodel.ApplicationListViewModel
+import com.watchjobs.viewmodel.ApplicationViewModel
 
 // As colunas do quadro, como no My Applications. Os status em andamento ficam com o sublinhado vermelho.
 private class BoardColumn(val title: String, val statuses: Set<SavedJobStatus>, val highlighted: Boolean)
@@ -68,15 +67,14 @@ private val boardColumns = listOf(
 
 @Composable
 fun ApplicationListScreen(
-    viewModel: ApplicationListViewModel,
+    viewModel: ApplicationViewModel,
     onNew: () -> Unit,
-    onEdit: (Int) -> Unit,
+    onEdit: (Application) -> Unit,
     onOpenSavedJob: (Long) -> Unit,
     showMessage: (String) -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
-    val inProcess = state.items.count { it.status == SavedJobStatus.IN_PROCESS.name }
-    val withInterview = state.items.count { it.interviewAt != null }
+    val inProcess = viewModel.items.count { it.status == SavedJobStatus.IN_PROCESS.name }
+    val withInterview = viewModel.items.count { it.interviewAt != null }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp)) {
         PageContainer {
@@ -94,40 +92,40 @@ fun ApplicationListScreen(
                 )
                 KpiStrip(
                     listOf(
-                        Triple("Vagas salvas", state.savedJobs.size.toString(), null),
-                        Triple("Candidaturas", state.items.size.toString(), null),
+                        Triple("Vagas salvas", viewModel.savedJobs.size.toString(), null),
+                        Triple("Candidaturas", viewModel.items.size.toString(), null),
                         Triple("Em processo", inProcess.toString(), null),
                         Triple("Entrevistas", withInterview.toString(), "marcadas"),
-                        Triple("Propostas", state.items.count { it.status in setOf("OFFER_RECEIVED", "ACCEPTED") }.toString(), null)
+                        Triple("Propostas", viewModel.items.count { it.status in setOf("OFFER_RECEIVED", "ACCEPTED") }.toString(), null)
                     )
                 )
                 SearchBar(
-                    value = state.query,
+                    value = viewModel.query,
                     onValueChange = viewModel::onQueryChange,
                     placeholder = "Buscar em notas, feedback, cargo ou empresa"
                 )
-                state.error?.let { ErrorBanner(it) }
+                viewModel.error?.let { ErrorBanner(it) }
                 when {
-                    state.loading && state.items.isEmpty() && state.savedJobs.isEmpty() -> LoadingBox()
-                    state.items.isEmpty() && state.savedJobs.isEmpty() -> EmptyState(
-                        title = if (state.query.isBlank()) "Nenhuma candidatura ainda" else "Nada encontrado",
-                        message = if (state.query.isBlank()) "Quando se candidatar a uma vaga salva, registre aqui." else "Nenhuma candidatura com \"${state.query}\"."
+                    viewModel.loading && viewModel.items.isEmpty() && viewModel.savedJobs.isEmpty() -> LoadingBox()
+                    viewModel.items.isEmpty() && viewModel.savedJobs.isEmpty() -> EmptyState(
+                        title = if (viewModel.query.isBlank()) "Nenhuma candidatura ainda" else "Nada encontrado",
+                        message = if (viewModel.query.isBlank()) "Quando se candidatar a uma vaga salva, registre aqui." else "Nenhuma candidatura com \"${viewModel.query}\"."
                     ) {
-                        if (state.query.isBlank()) PrimaryButton("+ Nova candidatura", onNew)
+                        if (viewModel.query.isBlank()) PrimaryButton("+ Nova candidatura", onNew)
                     }
-                    else -> Board(state.items, state.savedJobs, onEdit, onOpenSavedJob, viewModel::requestDelete)
+                    else -> Board(viewModel.items, viewModel.savedJobs, onEdit, onOpenSavedJob, viewModel::pedirExclusao)
                 }
             }
         }
     }
 
-    state.pendingDelete?.let { application ->
+    viewModel.pendingDelete?.let { application ->
         ConfirmDialog(
             title = "Excluir candidatura?",
             message = "A candidatura para \"${application.positionRole}\" será excluída e a vaga voltará para Salva.",
             confirmText = "Excluir",
-            onConfirm = { viewModel.confirmDelete(showMessage) },
-            onDismiss = viewModel::cancelDelete
+            onConfirm = { application.id?.let { viewModel.apagar(it, showMessage) } },
+            onDismiss = viewModel::cancelarExclusao
         )
     }
 }
@@ -136,7 +134,7 @@ fun ApplicationListScreen(
 private fun Board(
     items: List<Application>,
     savedJobs: List<SavedJob>,
-    onEdit: (Int) -> Unit,
+    onEdit: (Application) -> Unit,
     onOpenSavedJob: (Long) -> Unit,
     onDelete: (Application) -> Unit
 ) {
@@ -152,7 +150,7 @@ private fun Board(
             add { modifier ->
                 BoardColumnContent(column.title, column.highlighted, cards.size, modifier) {
                     cards.forEach { application ->
-                        ApplicationCard(application, { application.id?.let(onEdit) }, { onDelete(application) })
+                        ApplicationCard(application, { onEdit(application) }, { onDelete(application) })
                     }
                 }
             }
@@ -264,6 +262,9 @@ private fun ApplicationCard(application: Application, onClick: () -> Unit, onDel
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = onClick, modifier = Modifier.size(32.dp).testTag("editApplication")) {
+                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = WatchJobsColors.Muted, modifier = Modifier.size(16.dp))
+            }
             IconButton(onClick = onDelete, modifier = Modifier.size(32.dp).testTag("deleteApplication")) {
                 Icon(Icons.Default.Delete, contentDescription = "Excluir", tint = WatchJobsColors.Muted, modifier = Modifier.size(16.dp))
             }

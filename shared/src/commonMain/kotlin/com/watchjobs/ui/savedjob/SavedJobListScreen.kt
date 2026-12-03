@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,26 +47,24 @@ import com.watchjobs.ui.components.LoadingBox
 import com.watchjobs.ui.components.PageHeader
 import com.watchjobs.ui.components.PrimaryButton
 import com.watchjobs.ui.components.SearchBar
-import com.watchjobs.ui.components.SecondaryButton
 import com.watchjobs.ui.components.SectionHint
 import com.watchjobs.ui.components.Tag
 import com.watchjobs.ui.theme.WatchJobsColors
 import com.watchjobs.util.salaryRange
 import com.watchjobs.util.toBr
-import com.watchjobs.viewmodel.SavedJobListViewModel
+import com.watchjobs.viewmodel.SavedJobViewModel
 
 private val activeStatuses = setOf(SavedJobStatus.APPLIED, SavedJobStatus.IN_PROCESS, SavedJobStatus.OFFER_RECEIVED)
 
 @Composable
 fun SavedJobListScreen(
-    viewModel: SavedJobListViewModel,
+    viewModel: SavedJobViewModel,
     onNew: () -> Unit,
-    onEdit: (Long) -> Unit,
+    onEdit: (SavedJob) -> Unit,
     onApply: (Long) -> Unit,
     showMessage: (String) -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
-    val applied = state.items.count { it.id in state.appliedJobIds }
+    val applied = viewModel.items.count { it.id in viewModel.appliedJobIds }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -74,7 +75,7 @@ fun SavedJobListScreen(
             Column(Modifier.widthIn(max = 1200.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 PageHeader(
                     title = "Vagas salvas",
-                    subtitle = "${state.items.size} ${if (state.items.size == 1) "vaga" else "vagas"} · $applied com candidatura"
+                    subtitle = "${viewModel.items.size} ${if (viewModel.items.size == 1) "vaga" else "vagas"} · $applied com candidatura"
                 ) {
                     PrimaryButton("+ Nova vaga", onNew, modifier = Modifier.testTag("newSavedJob"))
                 }
@@ -84,37 +85,37 @@ fun SavedJobListScreen(
                 )
                 KpiStrip(
                     listOf(
-                        Triple("Vagas salvas", state.items.size.toString(), null),
+                        Triple("Vagas salvas", viewModel.items.size.toString(), null),
                         Triple("Com candidatura", applied.toString(), null),
-                        Triple("Em andamento", state.items.count { it.status in activeStatuses }.toString(), "ativas")
+                        Triple("Em andamento", viewModel.items.count { it.status in activeStatuses }.toString(), "ativas")
                     )
                 )
                 SearchBar(
-                    value = state.query,
+                    value = viewModel.query,
                     onValueChange = viewModel::onQueryChange,
                     placeholder = "Buscar por cargo ou empresa (ex.: \"kotlin\", \"acme\")"
                 )
-                state.error?.let { ErrorBanner(it) }
+                viewModel.error?.let { ErrorBanner(it) }
                 Spacer(Modifier.height(4.dp))
             }
         }
         when {
-            state.loading && state.items.isEmpty() -> item { LoadingBox() }
-            state.items.isEmpty() -> item {
+            viewModel.loading && viewModel.items.isEmpty() -> item { LoadingBox() }
+            viewModel.items.isEmpty() -> item {
                 EmptyState(
-                    title = if (state.query.isBlank()) "Nenhuma vaga salva ainda" else "Nada encontrado",
-                    message = if (state.query.isBlank()) "Salve a primeira vaga que chamou sua atenção." else "Nenhuma vaga com \"${state.query}\" no cargo ou na empresa.",
+                    title = if (viewModel.query.isBlank()) "Nenhuma vaga salva ainda" else "Nada encontrado",
+                    message = if (viewModel.query.isBlank()) "Salve a primeira vaga que chamou sua atenção." else "Nenhuma vaga com \"${viewModel.query}\" no cargo ou na empresa.",
                     modifier = Modifier.widthIn(max = 1200.dp)
                 ) {
-                    if (state.query.isBlank()) PrimaryButton("+ Nova vaga", onNew)
+                    if (viewModel.query.isBlank()) PrimaryButton("+ Nova vaga", onNew)
                 }
             }
-            else -> items(state.items, key = { it.id ?: 0L }) { job ->
+            else -> items(viewModel.items, key = { it.id ?: 0L }) { job ->
                 SavedJobRow(
                     job = job,
-                    hasApplication = job.id in state.appliedJobIds,
-                    onEdit = { job.id?.let(onEdit) },
-                    onDelete = { viewModel.requestDelete(job) },
+                    hasApplication = job.id in viewModel.appliedJobIds,
+                    onEdit = { onEdit(job) },
+                    onDelete = { viewModel.pedirExclusao(job) },
                     onApply = { job.id?.let(onApply) },
                     modifier = Modifier.widthIn(max = 1200.dp)
                 )
@@ -122,14 +123,14 @@ fun SavedJobListScreen(
         }
     }
 
-    state.pendingDelete?.let { job ->
+    viewModel.pendingDelete?.let { job ->
         ConfirmDialog(
             title = "Excluir vaga?",
             message = "\"${job.positionRole}\" na ${job.organizationName} será excluída" +
-                if (job.id in state.appliedJobIds) ", junto com a candidatura." else ".",
+                if (job.id in viewModel.appliedJobIds) ", junto com a candidatura." else ".",
             confirmText = "Excluir",
-            onConfirm = { viewModel.confirmDelete(showMessage) },
-            onDismiss = viewModel::cancelDelete
+            onConfirm = { job.id?.let { viewModel.apagar(it, showMessage) } },
+            onDismiss = viewModel::cancelarExclusao
         )
     }
 }
@@ -198,8 +199,12 @@ private fun SavedJobRow(
                 if (!hasApplication && job.status in setOf(SavedJobStatus.SAVED, SavedJobStatus.PLANNING_TO_APPLY)) {
                     GhostButton("Candidatar-se", onApply, color = WatchJobsColors.Red)
                 }
-                PrimaryButton("Editar", onEdit)
-                SecondaryButton("Excluir", onDelete, modifier = Modifier.testTag("deleteSavedJob"))
+                IconButton(onClick = onEdit, modifier = Modifier.testTag("editSavedJob")) {
+                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = WatchJobsColors.Ink)
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.testTag("deleteSavedJob")) {
+                    Icon(Icons.Default.Delete, contentDescription = "Excluir", tint = WatchJobsColors.Muted)
+                }
             }
         }
         if (compact) {

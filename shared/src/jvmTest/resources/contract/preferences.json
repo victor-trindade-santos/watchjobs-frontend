@@ -1,0 +1,19 @@
+{
+  "preferredRoles": ["Desenvolvedor Backend"],
+  "keywords": ["kotlin"],
+  "preferredWorkMode": "REMOTE",
+  "preferredExperienceLevel": "MID",
+  "preferredJobType": null,
+  "salaryMin": null,
+  "salaryMax": null,
+  "location": { "id": 1, "countryCode": "BR", "state": null, "city": null },
+  "desiredSkills": [{ "id": 1, "name": "Kotlin" }],
+  "desiredLanguages": [{ "id": 2, "name": "Inglês" }],
+  "autoSearchEnabled": true,
+  "profileVersion": 3,
+  "confirmed": true,
+  "roleFamilies": ["BACKEND"],
+  "targetCountries": ["BR", "PT"],
+  "remoteScope": "PROFILE_COUNTRY",
+  "effectiveRemoteCountries": ["BR"]
+}

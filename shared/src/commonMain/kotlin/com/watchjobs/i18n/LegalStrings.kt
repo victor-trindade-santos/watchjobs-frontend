@@ -7,7 +7,7 @@ class LegalStrings internal constructor(private val en: Boolean) {
     private fun t(pt: String, en: String) = if (this.en) en else pt
 
     val back = t("Voltar", "Back")
-    val updated = t("Última atualização: outubro de 2026", "Last updated: October 2026")
+    val updated = t("Última atualização: dezembro de 2026", "Last updated: December 2026")
     val reviewNotice = t(
         "Texto-base em revisão jurídica: pode mudar antes da versão definitiva.",
         "Draft text pending legal review: it may change before the final version."
@@ -44,6 +44,10 @@ class LegalStrings internal constructor(private val en: Boolean) {
                     "Sign in with Google (optional): if you sign in or create your account with Google, we receive from Google your name, (verified) email and a Google account identifier. We do not receive your Google password and do not access other data from your Google account. Accounts created this way have no WatchJobs password until you set one."
                 ),
                 t(
+                    "Dados sensíveis opcionais: grupos afirmativos autodeclarados (PcD, pessoa negra, indígena, mulher, pessoa trans, LGBTQIA+, 50+), tratados somente com o seu consentimento específico (LGPD art. 11, I), apenas para filtrar vagas afirmativas. Você pode apagá-los e retirar o consentimento a qualquer momento em Perfil > Grupos afirmativos. Para comprovar o consentimento, guardamos apenas um registro mínimo de cada concessão e retirada (data e hora, versão do texto e a ação), sem os grupos informados; você pode consultá-lo na mesma tela.",
+                    "Optional sensitive data: self-declared affirmative groups (people with disabilities, Black people, Indigenous people, women, trans people, LGBTQIA+, 50+), processed only with your specific consent (LGPD art. 11, I), solely to filter affirmative jobs. You can delete them and withdraw consent at any time in Profile > Affirmative groups. To prove consent, we keep only a minimal record of each grant and withdrawal (date and time, text version and the action), without the groups you reported; you can view it on the same screen."
+                ),
+                t(
                     "Dados técnicos mínimos: registros de acesso e o token de sessão guardado no seu dispositivo.",
                     "Minimal technical data: access logs and the session token stored on your device."
                 )
@@ -61,6 +65,10 @@ class LegalStrings internal constructor(private val en: Boolean) {
                     "Organize jobs and applications, calculate how well they match your profile and generate metrics and documents."
                 ),
                 t(
+                    "Países-alvo, escopo das vagas remotas e idiomas do seu perfil são dados não sensíveis, usados para filtrar e ordenar as vagas que aparecem na busca, no feed e nos avisos.",
+                    "Target countries, the scope of remote jobs and the languages in your profile are non-sensitive data, used to filter and rank the jobs shown in search, the feed and notifications."
+                ),
+                t(
                     "Enviar os avisos que você escolher (no app, por e-mail ou push).",
                     "Send the notifications you choose (in the app, by email or push)."
                 ),
@@ -76,6 +84,10 @@ class LegalStrings internal constructor(private val en: Boolean) {
                 t(
                     "Tratamos os dados para executar o serviço que você contratou ao criar a conta, para cumprir obrigações legais, com base no legítimo interesse (segurança e melhoria do serviço) e, quando necessário, com o seu consentimento, que pode ser revogado a qualquer momento.",
                     "We process data to provide the service you signed up for, to comply with legal obligations, based on legitimate interest (security and service improvement) and, when required, with your consent, which you can withdraw at any time."
+                ),
+                t(
+                    "Dados sensíveis (grupos afirmativos): consentimento específico e destacado (LGPD art. 11, I). Registro mínimo do consentimento: cumprimento do dever de comprovar o consentimento (LGPD art. 8º, §2º).",
+                    "Sensitive data (affirmative groups): specific and prominent consent (LGPD art. 11, I). Minimal consent record: compliance with the duty to prove consent (LGPD art. 8, §2)."
                 )
             )
         ),
@@ -98,6 +110,10 @@ class LegalStrings internal constructor(private val en: Boolean) {
                 t(
                     "Enquanto a conta estiver ativa. Ao excluir a conta, os dados pessoais são apagados, exceto o que a lei exigir que seja mantido por mais tempo.",
                     "For as long as your account is active. When you delete your account, personal data is erased, except what the law requires us to keep for longer."
+                ),
+                t(
+                    "Grupos afirmativos: até você apagá-los ou excluir a conta. Registro mínimo do consentimento: até a exclusão da conta.",
+                    "Affirmative groups: until you delete them or delete your account. Minimal consent record: until your account is deleted."
                 )
             )
         ),

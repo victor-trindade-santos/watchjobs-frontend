@@ -1,6 +1,5 @@
 package com.watchjobs.data.repository
 
-import com.watchjobs.data.dto.ApplicationRequest
 import com.watchjobs.data.dto.AuthResponse
 import com.watchjobs.data.dto.DeleteAccountRequest
 import com.watchjobs.data.dto.DemoForgotResponse
@@ -8,17 +7,14 @@ import com.watchjobs.data.dto.ForgotPasswordRequest
 import com.watchjobs.data.dto.GoogleAuthRequest
 import com.watchjobs.data.dto.LogoutRequest
 import com.watchjobs.data.dto.ResetPasswordRequest
-import com.watchjobs.data.dto.SavedJobRequest
 import com.watchjobs.data.dto.SigninRequest
 import com.watchjobs.data.dto.SignupRequest
 import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiException
 import com.watchjobs.data.remote.ApiJson
+import com.watchjobs.data.remote.ApiRoutes
 import kotlinx.serialization.encodeToString
-import com.watchjobs.model.Application
-import com.watchjobs.model.ApplicationStage
-import com.watchjobs.model.SavedJob
 import com.watchjobs.model.User
 
 class GoogleLoginResult(val user: User, val newUser: Boolean)
@@ -28,16 +24,16 @@ class AuthRepository(
     private val tokenStorage: TokenStorage
 ) {
     suspend fun signin(request: SigninRequest): User {
-        val response: AuthResponse = api.post("/signin", request)
+        val response: AuthResponse = api.post(ApiRoutes.LOGIN, request)
         tokenStorage.save(response)
         return response.user
     }
 
-    suspend fun signup(request: SignupRequest): User = api.post("/signup", request)
+    suspend fun signup(request: SignupRequest): User = api.post(ApiRoutes.REGISTER, request)
 
     // /auth/google cria a conta (201) ou entra/vincula (200); o ApiClient trata os dois como sucesso.
     suspend fun googleSignin(idToken: String): GoogleLoginResult {
-        val response: AuthResponse = api.post("/auth/google", GoogleAuthRequest(idToken))
+        val response: AuthResponse = api.post(ApiRoutes.GOOGLE, GoogleAuthRequest(idToken))
         tokenStorage.save(response)
         return GoogleLoginResult(response.user, response.newUser)
     }
@@ -82,33 +78,7 @@ class AuthRepository(
     }
 }
 
-class SavedJobRepository(private val api: ApiClient) {
-    suspend fun list(query: String = ""): List<SavedJob> = api.get("/saved-jobs" + queryParam(query))
-
-    suspend fun get(id: Long): SavedJob = api.get("/saved-jobs/$id")
-
-    suspend fun create(request: SavedJobRequest): SavedJob = api.post("/saved-jobs", request)
-
-    suspend fun update(id: Long, request: SavedJobRequest): SavedJob = api.put("/saved-jobs/$id", request)
-
-    suspend fun delete(id: Long) = api.delete("/saved-jobs/$id")
-}
-
-class ApplicationRepository(private val api: ApiClient) {
-    suspend fun list(query: String = ""): List<Application> = api.get("/applications" + queryParam(query))
-
-    suspend fun get(id: Int): Application = api.get("/applications/$id")
-
-    suspend fun create(request: ApplicationRequest): Application = api.post("/applications", request)
-
-    suspend fun update(id: Int, request: ApplicationRequest): Application = api.put("/applications/$id", request)
-
-    suspend fun delete(id: Int) = api.delete("/applications/$id")
-
-    suspend fun stages(): List<ApplicationStage> = api.get("/application-stages")
-}
-
-private fun queryParam(query: String): String =
+internal fun queryParam(query: String): String =
     if (query.isBlank()) "" else "?q=" + encodeQuery(query.trim())
 
 // Codifica o texto da busca para a URL (UTF-8, sem depender de biblioteca de rede).

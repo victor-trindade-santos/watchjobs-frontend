@@ -1,129 +1,87 @@
-# WatchJobs: frontend
+# WatchJobs: frontend (Kotlin Multiplatform)
 
 ## Sumário
 
-- [1. Projeto e grupo](#1-projeto-e-grupo)
-- [2. Repositórios](#2-repositórios)
-- [3. Integrante e entidades](#3-integrante-e-entidades)
-- [4. O que a aplicação faz](#4-o-que-a-aplicação-faz)
-   - [4.1 Vaga salva × candidatura: qual é a diferença?](#41-vaga-salva--candidatura-qual-é-a-diferença)
-- [5. Tecnologias](#5-tecnologias)
-- [6. Camadas e pastas](#6-camadas-e-pastas)
-- [7. Instalação, execução e acesso](#7-instalação-execução-e-acesso)
-   - [7.0 Pré-requisitos](#70-pré-requisitos)
-   - [7.1 Integrado ao backend (dados reais no PostgreSQL)](#71-integrado-ao-backend-dados-reais-no-postgresql)
-   - [7.2 Sem o backend (modo demonstração)](#72-sem-o-backend-modo-demonstração)
-   - [7.3 Testes](#73-testes)
-   - [7.4 Login com Google](#74-login-com-google)
-- [Checklist dos requisitos da prova](#checklist-dos-requisitos-da-prova)
-   - [Parte 2: frontend](#parte-2-frontend)
-   - [Critérios de avaliação](#critérios-de-avaliação)
+- [1. Nome do projeto](#1-nome-do-projeto)
+- [2. Integrante](#2-integrante)
+- [3. Tema](#3-tema)
+- [4. Problema resolvido](#4-problema-resolvido)
+- [5. Entidades implementadas](#5-entidades-implementadas)
+- [6. Instruções para execução](#6-instruções-para-execução)
+- [7. Variáveis de ambiente](#7-variáveis-de-ambiente)
+- [8. Usuário e senha para teste](#8-usuário-e-senha-para-teste)
+- [9. Divisão de responsabilidades](#9-divisão-de-responsabilidades)
+- [10. Autoria e uso de IA](#10-autoria-e-uso-de-ia)
+- [11. Arquitetura, tecnologias e pastas](#11-arquitetura-tecnologias-e-pastas)
+- [12. Testes](#12-testes)
+- [13. Entrega (zip e vídeo)](#13-entrega-zip-e-vídeo)
+- [14. Funcionalidades extras](#14-funcionalidades-extras)
 
-## 1. Projeto e grupo
+## 1. Nome do projeto
 
-**WatchJobs.** Grupo: individual.
+**WatchJobs** (frontend). Trabalho individual.
 
-## 2. Repositórios
+- Backend (Spring Boot): https://github.com/victor-trindade-santos/watchjobs-backend
+- Frontend (este repositório): https://github.com/victor-trindade-santos/watchjobs-frontend
 
-- Backend: https://github.com/victor-trindade-santos/watchjobs-backend
-- Frontend: https://github.com/victor-trindade-santos/watchjobs-frontend
+## 2. Integrante
 
-## 3. Integrante e entidades
+**Victor Trindade dos Santos**
 
-| Integrante | Responsável por |
-|---|---|
-| Victor Trindade dos Santos | Entidades **SavedJob** (vaga salva) e **Application** (candidatura), além da autenticação |
+## 3. Tema
 
-## 4. O que a aplicação faz
+Acompanhamento da busca de emprego: vagas de interesse e candidaturas.
+
+## 4. Problema resolvido
 
 Quem procura emprego perde o controle de quais vagas lhe interessaram, onde já se candidatou, em que etapa está cada processo e quando é a próxima entrevista. O WatchJobs centraliza isso: registra as vagas de interesse e as candidaturas, com etapa, status, datas e entrevistas, e tem busca nas duas listas.
 
-O mesmo código roda no **Android**, no **Desktop** e na **Web**:
+O mesmo código roda no **Android**, no **Desktop** e na **Web** (Wasm).
 
-- **Login e cadastro**, com os erros de validação do backend mostrados embaixo de cada campo.
-- **Buscar vagas:** vagas reais coletadas pelo motor do backend (Greenhouse e Adzuna), com busca por cargo ou empresa e filtros de local, modo, nível e contrato na lateral esquerda (no celular, acima da lista). Cada cartão mostra a fonte ("via ...") e quando a vaga sai da busca ("Expira em N dias"). **Visualizar** abre os Detalhes da vaga e **Salvar** copia a vaga para Vagas salvas, onde ela não expira.
-- **Detalhes da vaga:** a vaga completa dentro do WatchJobs, sem sair do app: descrição dividida em seções (sobre a vaga, o que você vai fazer, requisitos, diferenciais, benefícios), skills obrigatórias e desejáveis e outras informações da fonte. Tem **Salvar vaga** e **Acessar página original** (o link do anúncio).
-- **Vagas salvas:** lista com busca por cargo ou empresa, indicadores e formulário com **Gravar** e **Limpar Campos**, além de editar e excluir. Na edição de uma vaga salva pela busca, aparecem também a descrição, as skills e as demais informações que vieram da fonte.
-- **Candidaturas:** quadro com as colunas **Vagas salvas** (vagas ainda sem candidatura), Candidatadas, Em processo, Propostas e Encerradas, com busca e formulário com **Gravar** e **Limpar Campos**, além de editar e excluir. Tocar num cartão da coluna Vagas salvas abre a edição da vaga. Criar ou editar uma candidatura atualiza o status da vaga.
+## 5. Entidades implementadas
 
-### 4.1 Vaga salva × candidatura: qual é a diferença?
-
-São duas etapas diferentes da busca por emprego, por isso cada uma tem a sua aba e o seu formulário.
-
-| | **Vaga salva** (aba **Vagas salvas**) | **Candidatura** (aba **Candidaturas**) |
+| Entidade | Arquivo | Resumo |
 |---|---|---|
-| O que representa | Uma **oportunidade** que chamou sua atenção. Você ainda pode nem ter se candidatado | O **processo seletivo** que começou quando você se candidatou àquela vaga |
-| Pergunta que responde | "Que vaga é essa?" | "Como está indo a minha candidatura?" |
-| O que se preenche | Cargo, empresa, link, local, modo de trabalho, nível, contrato, faixa salarial e anotações | Etapa (Triagem → Proposta), status, data de início e de término, próxima entrevista, notas e feedback da empresa |
-| Quando é criada | Assim que você encontra a vaga (botão **+ Nova vaga**) | Só quando você se candidata a uma vaga **já salva** (**+ Nova candidatura** ou **Candidatar-se** na lista de vagas) |
-| Como aparece | Lista com busca, faixa salarial e etiquetas de status; sem candidatura, também na coluna Vagas salvas do quadro | Quadro com colunas Candidatadas, Em processo, Propostas e Encerradas |
+| **SavedJob** (vaga salva) | [`model/SavedJob.kt`](shared/src/commonMain/kotlin/com/watchjobs/model/SavedJob.kt) | Cargo, empresa, URL, local, modo de trabalho, nível, contrato, faixa salarial, status, notas, datas (`LocalDateTime`) e skills (`List`) |
+| **Application** (candidatura) | [`model/Application.kt`](shared/src/commonMain/kotlin/com/watchjobs/model/Application.kt) | Vaga, etapa, status, datas de início e término (`LocalDate`), entrevista (`LocalDateTime`), notas e feedback |
 
-**Como as duas se relacionam (1 vaga → no máximo 1 candidatura):**
+Cada entidade tem CRUD completo no app, ligado ao backend por `POST`, `GET` (lista), `GET` (por id), `PUT` e `DELETE`:
 
-1. **Salve a vaga.** Ela aparece em **Vagas salvas** e na primeira coluna do quadro de **Candidaturas**, com o status "Salva" ou "Planejando se candidatar".
-2. **Candidate-se.** No formulário de candidatura, só aparecem as vagas que ainda não têm candidatura. Ao gravar, a vaga ganha a etiqueta "Com candidatura" e passa para "Candidatado".
-3. **Acompanhe o processo.** Editar a candidatura (etapa, entrevista, status) também atualiza o status da vaga. Mudar para "Em processo" move o cartão para a coluna seguinte do quadro.
-4. **Exclua a candidatura.** A vaga continua salva e volta para "Salva".
-5. **Exclua a vaga.** A candidatura dela é excluída junto. O app avisa isso antes de confirmar.
+| | Repositório remoto (Ktor) | ViewModel | Telas |
+|---|---|---|---|
+| SavedJob | [`SavedJobRepositorioRemoto`](shared/src/commonMain/kotlin/com/watchjobs/data/repository/SavedJobRepositorioRemoto.kt) | [`SavedJobViewModel`](shared/src/commonMain/kotlin/com/watchjobs/viewmodel/SavedJobViewModel.kt) | `ui/savedjob/` (lista com cards, formulário com **Gravar** e **Limpar Campos**) |
+| Application | [`ApplicationRepositorioRemoto`](shared/src/commonMain/kotlin/com/watchjobs/data/repository/ApplicationRepositorioRemoto.kt) | [`ApplicationViewModel`](shared/src/commonMain/kotlin/com/watchjobs/viewmodel/ApplicationViewModel.kt) | `ui/application/` (lista com cards, formulário com **Gravar** e **Limpar Campos**) |
 
-**Exemplo:** você vê a vaga "Desenvolvedor Kotlin" na ACME e **salva**. Uma semana depois, envia o currículo e cria a **candidatura**. A partir daí, a candidatura registra a entrevista com o RH no dia 22, a mudança para "Teste técnico" e o feedback recebido. Na lista de vagas, você vê de relance em que pé está cada uma.
+Na lista, cada card mostra pelo menos três campos e tem os ícones **Editar** e **Excluir**. Cada ViewModel tem uma função por ação: `carregar`, `gravar` (`POST` sem id, `PUT` com id, e depois recarrega a lista), `editar`, `apagar` (`DELETE` e depois recarrega) e `limparCampos`.
 
-## 5. Tecnologias
+**Vaga salva × candidatura.** A vaga salva é a oportunidade ("que vaga é essa?"); a candidatura é o processo seletivo daquela vaga ("como está indo?"). Cada vaga tem no máximo uma candidatura. Criar ou editar a candidatura atualiza o status da vaga; excluir a candidatura devolve a vaga ao status "Salva"; excluir a vaga exclui a candidatura junto (o app avisa antes de confirmar).
 
-Kotlin Multiplatform 2.4, Compose Multiplatform 1.11 (Material 3), ViewModel multiplataforma (`lifecycle-viewmodel-compose`), kotlinx.serialization, kotlinx-datetime e kotlinx.coroutines. O HTTP usa **clientes nativos, sem Ktor**: `HttpURLConnection` no Android, `java.net.http.HttpClient` no Desktop e `fetch()` na Web. Gradle Kotlin DSL com Android Gradle Plugin 9.
+## 6. Instruções para execução
 
-## 6. Camadas e pastas
-
-Código comum em `shared/src/commonMain/kotlin/com/watchjobs/`:
-
-| Camada | Pasta | O que tem |
-|---|---|---|
-| Apresentação | `ui/auth/`, `ui/jobs/`, `ui/savedjob/`, `ui/application/`, `ui/components/`, `ui/theme/` | Telas, formulários, componentes (logo, campos, listas de seleção, quadro) e o tema |
-| Estado | `viewmodel/` | ViewModels com `StateFlow` (estado do formulário, erros por campo, carregamento) |
-| Dados | `data/repository/`, `data/remote/`, `data/dto/`, `data/local/` | Repositórios, `ApiClient` e `HttpTransport`, DTOs e `TokenStorage` |
-| Domínio | `model/` | `SavedJob`, `Application`, `ApplicationStage`, `JobPosting` (vaga do corpus), `User` e enums com rótulos em português |
-| Navegação e injeção | `App.kt`, `AppContainer.kt` | `sealed interface Screen` + `when`, e a criação manual das dependências |
-
-Código de cada plataforma (`expect`/`actual`):
-
-| Plataforma | Pasta | O que tem |
-|---|---|---|
-| Android | `shared/src/androidMain/`, `androidApp/` | `HttpURLConnection`, `SharedPreferences`, `MainActivity` e o `AndroidManifest.xml` |
-| Desktop | `shared/src/jvmMain/`, `desktopApp/` | `java.net.http.HttpClient`, `java.util.prefs` e a janela |
-| Web | `shared/src/wasmJsMain/`, `webApp/` | `fetch()`, `localStorage` e o `index.html` |
-
-## 7. Instalação, execução e acesso
-
-### 7.0 Pré-requisitos
+### 6.1 Pré-requisitos
 
 1. **Java 21.** Confira com `java -version`.
 2. **Android SDK**, só para rodar no Android. Informe o caminho pela variável `ANDROID_HOME` ou pelo `sdk.dir` no `local.properties`.
-3. **VS Code com a extensão REST Client** (autor: Huachao Mao), opcional. O app não precisa dela, mas ela executa o `requests.http` do backend para testar a API diretamente. Para instalar:
-   - No VS Code, abra **Extensões** (`Ctrl+Shift+X`), busque **REST Client** e clique em **Instalar**.
-   - Pelo terminal: `code --install-extension humao.rest-client`.
-4. **Clonar o repositório:**
+3. **Backend no ar** (seção 6.2), exceto no modo demonstração (seção 6.3).
+4. Clonar o repositório:
 
 ```powershell
 git clone https://github.com/victor-trindade-santos/watchjobs-frontend.git
 cd watchjobs-frontend
 ```
 
-O app pode rodar de duas formas.
+### 6.2 Integrado ao backend (dados reais)
 
-### 7.1 Integrado ao backend (dados reais no PostgreSQL)
-
-É a forma completa: o app conversa com a API e os dados ficam gravados no banco.
-
-**1º passo: suba o backend antes do app.** É ele que acessa o banco de dados. Sem ele no ar, o app mostra "Não foi possível conectar ao servidor". No repositório [watchjobs-backend](https://github.com/victor-trindade-santos/watchjobs-backend), com o Docker aberto:
+**1º passo: suba o backend.** No repositório [watchjobs-backend](https://github.com/victor-trindade-santos/watchjobs-backend), com o Docker aberto (veja o README do backend para os detalhes):
 
 ```powershell
 cd watchjobs-backend
 .\gradlew.bat bootRun
 ```
 
-Espere aparecer `Tomcat started on port 8081` no log. O `bootRun` também sobe o PostgreSQL pelo Docker Compose e aplica as migrations. Para a aba **Buscar vagas** ter conteúdo, rode também uma coleta do motor (seção 7.3 do README do backend).
+O backend escuta em `http://localhost:8081`. Sem ele no ar, o app mostra "Não foi possível conectar ao servidor".
 
-**2º passo: em outro terminal, rode o app** na plataforma desejada:
+**2º passo: rode o app** na plataforma desejada:
 
 ```powershell
 cd watchjobs-frontend
@@ -139,13 +97,18 @@ cd watchjobs-frontend
 adb install -r androidApp\build\outputs\apk\debug\androidApp-debug.apk
 ```
 
-No emulador Android, o app acessa o backend pelo endereço `10.0.2.2:8081`, que é o `localhost` do PC visto de dentro do emulador. Num celular de verdade, troque o endereço em `shared/src/androidMain/.../UrlConnectionTransport.kt` pelo IP do PC na mesma rede Wi-Fi.
+Endereços padrão da API (podem ser trocados, veja a seção 7):
 
-**Primeiro acesso:** na tela de login, clique em **Criar conta**, cadastre-se e entre com o e-mail e a senha.
+| Plataforma | URL padrão |
+|---|---|
+| Desktop e Web | `http://localhost:8081` |
+| Android (emulador) | `http://10.0.2.2:8081` (o `localhost` do PC visto de dentro do emulador) |
 
-### 7.2 Sem o backend (modo demonstração)
+Num celular de verdade, gere o APK apontando para o IP do PC na mesma rede, por exemplo `$env:WATCHJOBS_API_URL = "http://192.168.0.10:8081"` antes do `assembleDebug`.
 
-Para conhecer o app sem instalar Docker nem subir o backend. O app usa um **backend simulado em memória** (`FakeBackendTransport`), com as mesmas rotas, validações, regras de status e mensagens de erro da API. Uma faixa vermelha no topo indica o modo. Os dados somem ao fechar o app.
+### 6.3 Sem o backend (modo demonstração)
+
+O app usa um **backend simulado em memória** (`FakeBackendTransport`, um motor Ktor `MockEngine`), com as mesmas rotas, validações, regras de status e mensagens de erro da API. Uma faixa vermelha no topo indica o modo. Os dados somem ao fechar o app.
 
 ```powershell
 # Desktop
@@ -155,93 +118,119 @@ Para conhecer o app sem instalar Docker nem subir o backend. O app usa um **back
 .\gradlew.bat :webApp:wasmJsBrowserDevelopmentRun
 ```
 
-**Acesso pronto:** `demo@watchjobs.com`, senha `demo1234`, que já tem vagas e candidaturas de exemplo. Também dá para criar uma conta nova em **Criar conta**.
+Conta pronta no modo demonstração: `demo@watchjobs.com`, senha `demo1234` (já tem vagas e candidaturas de exemplo). O modo demonstração existe no Desktop e na Web; o Android sempre usa o backend.
 
-O modo demonstração existe no Desktop e na Web. O Android sempre usa o backend. Ele cobre o escopo da prova e uma amostra fixa de 4 vagas na aba **Buscar vagas**; as demais funcionalidades novas só aparecem com o backend real.
+### 6.4 Rotas de autenticação
 
-### 7.3 Testes
+Todas as rotas da API ficam em um único lugar: [`ApiRoutes.kt`](shared/src/commonMain/kotlin/com/watchjobs/data/remote/ApiRoutes.kt). O app usa hoje:
 
-```powershell
-.\gradlew.bat :shared:jvmTest
-```
-
-Esse comando roda os testes de formatação (datas e valores), o fluxo de **Buscar vagas** no modo demonstração (`JobSearchFlowTest`) e o **teste integrado**, que abre o app de verdade e faz o fluxo completo: cadastro, login, CRUD das duas entidades, busca, regras de status, exclusões e logout. As capturas de tela ficam em `shared/build/screenshots`.
-
-- **Em modo demonstração**, o fluxo roda sempre.
-- **Contra o backend real**, o fluxo só roda se o backend estiver no ar em `localhost:8081`. Com o backend fora do ar, essa parte é ignorada.
-
-O login com Google tem testes próprios em `GoogleLoginTest` (ViewModels, fluxo OAuth do Desktop e telas no modo demonstração).
-
-### 7.4 Login com Google
-
-As telas de **Entrar** e **Criar conta** têm o botão **Continuar com Google**. O app envia o ID token do Google a `POST /auth/google` e o backend valida e cria ou vincula a conta (pelo e-mail verificado). Quem entra assim não tem senha no WatchJobs: para excluir a conta confirma digitando o e-mail, e **Esqueci minha senha** permite definir uma senha. Contas novas precisam informar a data de nascimento no passo **Resumo** do assistente de perfil.
-
-Cada plataforma usa o seu fluxo:
-
-| Plataforma | Fluxo |
-|---|---|
-| Android | Credential Manager (Entrar com o Google), com o Client ID **Web** |
-| Web | Google Identity Services (botão oficial sobre o canvas), com o Client ID **Web** |
-| Desktop | navegador do sistema + servidor local em `127.0.0.1` + PKCE, com o Client ID **Desktop** |
-
-Os Client IDs **não ficam no código**: entram no build por propriedade do Gradle (`-P` ou `gradle.properties` do usuário) ou variável de ambiente. Sem eles o botão mostra "login com Google não configurado" (o app segue funcionando com e-mail e senha).
-
-| Propriedade | Variável de ambiente | Uso |
+| Ação | Constante | Rota |
 |---|---|---|
-| `watchjobs.google.webClientId` | `WATCHJOBS_GOOGLE_WEB_CLIENT_ID` | Android e Web (o mesmo que o backend aceita em `GOOGLE_CLIENT_IDS`) |
-| `watchjobs.google.desktopClientId` | `WATCHJOBS_GOOGLE_DESKTOP_CLIENT_ID` | Desktop |
-| `watchjobs.google.desktopClientSecret` | `WATCHJOBS_GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop (o Google exige o secret de app Desktop, que não é confidencial) |
+| Entrar | `ApiRoutes.LOGIN` | `POST /login` |
+| Cadastrar | `ApiRoutes.REGISTER` | `POST /register` |
+
+O backend receberá essas rotas como aliases. Se for preciso voltar para `/signin` e `/signup`, basta trocar o valor dessas duas constantes em `ApiRoutes.kt` (o `ApiClient` e o modo demonstração usam as mesmas constantes).
+
+## 7. Variáveis de ambiente
+
+Todas são lidas **no build** (não ficam no código). Cada uma pode ser passada como propriedade do Gradle (`-P`) ou como variável de ambiente. Sem valor, vale o padrão.
+
+| Variável de ambiente | Propriedade Gradle | Uso | Padrão |
+|---|---|---|---|
+| `WATCHJOBS_API_URL` | `-Pwatchjobs.apiUrl` | URL do backend, sem barra no final | Desktop/Web `http://localhost:8081`; Android `http://10.0.2.2:8081` |
+| *(sem variável)* | `-Dwatchjobs.baseUrl` (JVM do Desktop) e `?api=` na URL da Web | Troca a URL em tempo de execução, só em Desktop/Web | não definido |
+| `WATCHJOBS_GOOGLE_WEB_CLIENT_ID` | `-Pwatchjobs.google.webClientId` | Login com Google (Android e Web) | vazio: botão "não configurado" |
+| `WATCHJOBS_GOOGLE_DESKTOP_CLIENT_ID` | `-Pwatchjobs.google.desktopClientId` | Login com Google (Desktop) | vazio |
+| `WATCHJOBS_GOOGLE_DESKTOP_CLIENT_SECRET` | `-Pwatchjobs.google.desktopClientSecret` | Login com Google (Desktop) | vazio |
+| `WATCHJOBS_FCM_APPID`, `_APIKEY`, `_PROJECTID`, `_SENDERID` | `-Pwatchjobs.fcm.appId` (e equivalentes) | Push no Android (Firebase) | vazio: push desligado |
+
+Exemplo (PowerShell):
 
 ```powershell
-.\gradlew.bat :webApp:wasmJsBrowserDevelopmentRun -Pwatchjobs.google.webClientId=<id>.apps.googleusercontent.com
+$env:WATCHJOBS_API_URL = "http://localhost:8081"
+.\gradlew.bat :desktopApp:run
+# ou
+.\gradlew.bat :desktopApp:run -Pwatchjobs.apiUrl=http://localhost:8081
 ```
 
-No Google Cloud Console: Client **Web** com `http://localhost:8080` e a origem do GitHub Pages em "Origens JavaScript autorizadas"; Client **Android** com o pacote do app e o SHA-1 do certificado; Client **Desktop**. No GitHub Actions da web, defina a variável de repositório `GOOGLE_WEB_CLIENT_ID`. No **modo demonstração** o botão não abre o Google: entra com a conta simulada `google.demo@watchjobs.com`.
+Em produção na Web (GitHub Pages), o workflow `web.yml` usa a variável de repositório `API_URL`.
 
-## Checklist dos requisitos da prova
+## 8. Usuário e senha para teste
 
-Como este repositório atende à **Parte 2 (frontend, 2,0 pontos)** e aos critérios de avaliação. Os caminhos partem de `shared/src/commonMain/kotlin/com/watchjobs/`.
+| E-mail | Senha | Onde |
+|---|---|---|
+| `teste.frontend@example.com` | `Teste1234` | Backend real. Crie a conta pela tela **Criar conta** (o backend exige nome, sobrenome e data de nascimento; use, por exemplo, Teste / Frontend / 01/01/1995) ou por `POST /register` |
+| `demo@watchjobs.com` | `demo1234` | Modo demonstração (seção 6.3), já existe |
 
-### Parte 2: frontend
+A conta `teste.frontend@example.com` precisa ser cadastrada uma vez em cada banco de dados do backend; ela não vem pronta.
 
-- [x] **Kotlin Multiplatform + Compose Multiplatform para Android, Desktop e Web:** as telas, o estado e a lógica ficam no código comum (`shared/src/commonMain`). Cada plataforma tem o próprio módulo: [`androidApp/`](androidApp), [`desktopApp/`](desktopApp) e [`webApp/`](webApp) (Wasm). O HTTP e o armazenamento do token são nativos de cada plataforma, por `expect`/`actual`, sem Ktor.
+## 9. Divisão de responsabilidades
 
-- [x] **2a. Entidades do projeto (0,5):** duas entidades do integrante, cada uma com mais de 5 propriedades além do id e pelo menos 2 tipos da lista além do tipo do id.
-  - [`SavedJob`](shared/src/commonMain/kotlin/com/watchjobs/model/SavedJob.kt): 21 propriedades além do id (`Long`). Tipos **String** (cargo, empresa, URL, local, moeda, notas, descrição), **Double** (`salaryMin`, `salaryMax`), **LocalDateTime** (`savedAt`, `statusUpdatedAt`) e **List** (`skills`).
-  - [`Application`](shared/src/commonMain/kotlin/com/watchjobs/model/Application.kt): 11 propriedades além do id (`Int`). Tipos **String** (status, notas, feedback), **Int** (`stageId`), **LocalDate** (`startDate`, `endDate`) e **LocalDateTime** (`interviewAt`).
-  - As duas são `@Serializable` (kotlinx.serialization) e usam as datas do kotlinx-datetime. Os enums têm rótulos em português.
+Trabalho individual: o integrante **Victor Trindade dos Santos** é o responsável pelo projeto inteiro, ou seja, pelas entidades **SavedJob** e **Application**, pelo CRUD delas (repositórios remotos, ViewModels, telas e navegação), pela autenticação e por este README.
 
-- [x] **2b. Formulário por entidade com Gravar e Limpar Campos (1,5):**
-  - [`SavedJobFormScreen`](shared/src/commonMain/kotlin/com/watchjobs/ui/savedjob/SavedJobFormScreen.kt): cargo, empresa, URL, cidade, estado, país, modo de trabalho, nível, contrato, salários, moeda, status e notas, com listas de seleção para os enums.
-  - [`ApplicationFormScreen`](shared/src/commonMain/kotlin/com/watchjobs/ui/application/ApplicationFormScreen.kt): vaga, etapa, status, datas de início e término, entrevista, notas e feedback.
-  - Nos dois formulários:
-    - **Gravar** envia `POST` (novo) ou `PUT` (edição) ao backend e volta para a lista com uma confirmação.
-    - **Limpar Campos** esvazia os campos editáveis e os erros.
-    - Os erros de validação do backend (400) aparecem embaixo de cada campo.
-  - Cada entidade tem também a sua lista, com busca, edição e exclusão com confirmação:
-    - [`SavedJobListScreen`](shared/src/commonMain/kotlin/com/watchjobs/ui/savedjob/SavedJobListScreen.kt).
-    - [`ApplicationListScreen`](shared/src/commonMain/kotlin/com/watchjobs/ui/application/ApplicationListScreen.kt), em formato de quadro por status, com a coluna Vagas salvas para as vagas ainda sem candidatura.
-  - O cadastro de usuário ([`SignupScreen`](shared/src/commonMain/kotlin/com/watchjobs/ui/auth/AuthScreens.kt)) também tem **Cadastrar** e **Limpar Campos**.
+O que cada parte foi produzida e por quem está descrito com transparência na seção 10.
 
-- [x] **Integração com o backend da Parte 1:**
-  - Login (`/signin`) e cadastro (`/signup`), com o token JWT enviado no cabeçalho `Authorization` das rotas protegidas.
-  - Quando o token expira (401), o app volta para o login.
-  - O [`ApiClient`](shared/src/commonMain/kotlin/com/watchjobs/data/remote/ApiClient.kt) usa os mesmos DTOs e o mesmo formato de erro `{ code, message, details }` da API.
+## 10. Autoria e uso de IA
 
-### Critérios de avaliação
+**Declaração.** O código deste repositório relativo à adequação do trabalho (cliente HTTP com Ktor, navegação com Navigation3 em dois níveis, as classes `SavedJobRepositorioRemoto` e `ApplicationRepositorioRemoto`, os ViewModels de cada CRUD, as listas com cards e ícones, a configuração `WATCHJOBS_API_URL`, os testes novos e este README) foi **gerado pelo GitHub Copilot (IA generativa)** e **revisado pelo aluno Victor Trindade dos Santos**. O aluno não escreveu esse código manualmente.
 
-- [x] **3a. Professor como colaborador:** `antoniorcn@hotmail.com` foi convidado neste repositório e no do backend.
-- [x] **3b e 3c. Autoria no histórico Git:** o histórico tem commits por etapa, feitos pelo integrante.
-- [x] **3d. Compila e roda:**
-  - Integrado ao backend, conforme a seção 7.1.
-  - Sem backend, em modo demonstração, conforme a seção 7.2.
-  - O `.\gradlew.bat :shared:jvmTest` abre o app e faz o fluxo completo: cadastro, login, CRUD das duas entidades, busca, Gravar, Limpar Campos, exclusões e logout. As capturas de tela ficam em `shared/build/screenshots`.
-- [x] **3e. README com os 7 itens:**
-  - i. Nome do projeto e do grupo: seção 1.
-  - ii. Links dos repositórios: seção 2.
-  - iii. Integrantes e entidades: seção 3.
-  - iv. O que a aplicação faz: seção 4.
-  - v. Tecnologias: seção 5.
-  - vi. Camadas e pastas: seção 6 (a do backend está no README do backend).
-  - vii. Instalação, execução e acesso: seção 7.
+O restante do projeto (por exemplo as telas e funcionalidades extras descritas na seção 14) já existia no repositório antes dessa adequação. Este README não faz afirmações sobre quem o escreveu além do que está dito acima.
 
+O enunciado da atividade restringe o uso de IA generativa para produzir funcionalidades, telas, ViewModels e outras partes substanciais do código. Esta seção existe para que a avaliação seja feita com todas as informações.
+
+## 11. Arquitetura, tecnologias e pastas
+
+**Tecnologias:** Kotlin Multiplatform 2.4, Compose Multiplatform 1.11 (Material 3), **Ktor Client 3.6.2** (`ktor-client-core`, `content-negotiation`, `serialization-kotlinx-json`; motor **OkHttp** no Android e no Desktop, motor **Js** na Web; `ktor-client-mock` nos testes), **Navigation3** (`navigation3-ui` 1.1.2 e `lifecycle-viewmodel-navigation3` 2.10.0), ViewModel multiplataforma, kotlinx.serialization, kotlinx-datetime e kotlinx.coroutines. Gradle Kotlin DSL com Android Gradle Plugin 9.
+
+**Navegação em dois níveis (Navigation3, back stack com `mutableStateListOf`):**
+
+- **Nível 1** ([`App.kt`](shared/src/commonMain/kotlin/com/watchjobs/App.kt)): navega entre as telas e CRUDs (Login, Registro, Principal e as abas Vagas salvas e Candidaturas).
+- **Nível 2** ([`SavedJobCrud.kt`](shared/src/commonMain/kotlin/com/watchjobs/ui/savedjob/SavedJobCrud.kt) e [`ApplicationCrud.kt`](shared/src/commonMain/kotlin/com/watchjobs/ui/application/ApplicationCrud.kt)): dentro de cada CRUD, formulário ↔ listagem. Ao voltar do formulário com **Gravar**, a lista é recarregada com `carregar()`.
+
+**Camadas** (em `shared/src/commonMain/kotlin/com/watchjobs/`):
+
+| Camada | Pasta | O que tem |
+|---|---|---|
+| Apresentação | `ui/` | Telas, formulários, componentes e tema |
+| Estado | `viewmodel/` | ViewModels com um `mutableStateOf` por campo |
+| Dados | `data/repository/`, `data/remote/`, `data/dto/`, `data/local/` | Repositórios remotos, `ApiClient` (Ktor), `ApiRoutes`, DTOs e `TokenStorage` |
+| Domínio | `model/` | `SavedJob`, `Application`, `ApplicationStage`, `User` e enums com rótulos em português |
+| Navegação e injeção | `App.kt`, `navigation/`, `AppContainer.kt` | Back stack do Navigation3 e a criação manual das dependências |
+
+**Cliente HTTP.** O [`ApiClient`](shared/src/commonMain/kotlin/com/watchjobs/data/remote/ApiClient.kt) usa um único `HttpClient` do Ktor em `commonMain` ([`HttpClientFactory.kt`](shared/src/commonMain/kotlin/com/watchjobs/data/remote/HttpClientFactory.kt)). Só o motor muda por plataforma (`expect`/`actual`). O token Bearer é lido da sessão a cada requisição; o erro da API `{ code, message, details }` vira `ApiException`; um `401` tenta renovar a sessão uma vez e, se falhar, limpa a sessão e volta ao login.
+
+| Plataforma | Pastas | Motor Ktor e armazenamento |
+|---|---|---|
+| Android | `shared/src/androidMain/`, `androidApp/` | OkHttp, `SharedPreferences` |
+| Desktop | `shared/src/jvmMain/`, `desktopApp/` | OkHttp, `java.util.prefs` |
+| Web | `shared/src/wasmJsMain/`, `webApp/` | Js (`fetch`), `localStorage` |
+
+## 12. Testes
+
+```powershell
+.\gradlew.bat :shared:jvmTest :desktopApp:compileKotlin :webApp:compileKotlinWasmJs
+```
+
+- `KtorApiTest`: `ApiClient` e os repositórios remotos contra `MockEngine` (verbo, caminho, corpo, Bearer, erro `{code,message,details}`, `401` com renovação e com sessão expirada, falha de rede).
+- `CrudViewModelsTest`: os dois ViewModels com repositórios falsos (`gravar` com `POST`/`PUT` e recarga da lista, `apagar`, `editar`, `limparCampos` e validação).
+- Testes de interface (`AppIntegrationTest` e outros): abrem o app e fazem o fluxo completo no modo demonstração (cadastro, login, CRUD das duas entidades, busca, regras de status, exclusões e logout). Contra o backend real, esse fluxo só roda se ele estiver no ar em `localhost:8081`.
+
+## 13. Entrega (zip e vídeo)
+
+Gere o zip do projeto (somente arquivos versionados, sem `build/`) na raiz do repositório:
+
+```powershell
+git archive --format=zip -o frontend-kmp.zip HEAD
+```
+
+O `frontend-kmp.zip` deve conter o projeto e o **vídeo de demonstração (até 5 minutos)** mostrando o sistema completo em execução. Link do vídeo: `<colar o link do Drive aqui>`
+
+## 14. Funcionalidades extras
+
+Além do escopo da atividade, o app mantém:
+
+- **Buscar vagas** (corpus do backend), com filtros e tela de **Detalhes da vaga**.
+- **Login com Google**, com fluxo próprio em cada plataforma (Android: Credential Manager; Web: Google Identity Services; Desktop: navegador + PKCE). Em modo demonstração entra com a conta simulada `google.demo@watchjobs.com`.
+- **Notificações e push** (Firebase, no Android), **perfil** e assistente de perfil, **análises**, **documentos** gerados, **tour** inicial, tema e idioma.
+
+Essas funcionalidades usam o mesmo cliente Ktor e a mesma sessão. Algumas dependem de rotas do backend que não fazem parte da atividade.

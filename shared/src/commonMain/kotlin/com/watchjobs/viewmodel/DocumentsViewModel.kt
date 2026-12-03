@@ -3,7 +3,7 @@ package com.watchjobs.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchjobs.data.repository.DocumentRepository
-import com.watchjobs.data.repository.SavedJobRepository
+import com.watchjobs.data.repository.SavedJobRepositorio
 import com.watchjobs.model.DocumentDetail
 import com.watchjobs.model.DocumentSummary
 import com.watchjobs.model.DocumentType
@@ -41,7 +41,7 @@ data class DocumentsState(
 // Documentos por vaga (F10): escolher a vaga, gerar com IA, editar, salvar versões, restaurar e exportar.
 class DocumentsViewModel(
     private val repository: DocumentRepository,
-    private val savedJobs: SavedJobRepository,
+    private val savedJobs: SavedJobRepositorio,
     initialSavedJobId: Long? = null
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DocumentsState(selectedJobId = initialSavedJobId))

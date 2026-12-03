@@ -11,7 +11,7 @@ import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
 import com.watchjobs.data.remote.HttpResult
-import com.watchjobs.data.remote.HttpTransport
+import com.watchjobs.data.remote.scriptedEngine
 import com.watchjobs.data.repository.AnalyticsRepository
 import com.watchjobs.ui.analytics.AnalyticsScreen
 import com.watchjobs.viewmodel.AnalyticsViewModel
@@ -22,9 +22,9 @@ import kotlin.test.assertTrue
 // F09: a tela mostra os indicadores vindos do backend, troca o período e trata o usuário sem movimentações.
 @OptIn(ExperimentalTestApi::class)
 class AnalyticsScreenTest {
-    private class FakeAnalytics(private val empty: Boolean) : HttpTransport {
+    private class FakeAnalytics(private val empty: Boolean) {
         val calls = CopyOnWriteArrayList<String>()
-        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
+        suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
             val path = url.substringAfter("http://test")
             calls += "$method $path"
             val weeks = path.substringAfter("weeks=").toInt()
@@ -50,7 +50,7 @@ class AnalyticsScreenTest {
     }
 
     private fun viewModel(transport: FakeAnalytics) =
-        AnalyticsViewModel(AnalyticsRepository(ApiClient(transport, TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")))
+        AnalyticsViewModel(AnalyticsRepository(ApiClient(scriptedEngine(transport::send), TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")))
 
     @Test
     fun showsIndicatorsAndChangesThePeriod() = runDesktopComposeUiTest(width = 1280, height = 1600) {

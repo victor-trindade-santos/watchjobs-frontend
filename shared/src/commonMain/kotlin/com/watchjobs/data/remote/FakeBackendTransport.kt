@@ -33,6 +33,7 @@ import com.watchjobs.model.User
 import com.watchjobs.platform.google.DEMO_GOOGLE_TOKEN_PREFIX
 import com.watchjobs.model.WorkMode
 import com.watchjobs.util.today
+import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DateTimeUnit
@@ -50,7 +51,7 @@ import kotlin.time.Duration.Companion.minutes
 // Backend simulado em memória, para rodar o app sem o Spring (modo demonstração).
 // Atende as mesmas rotas do backend, com as mesmas validações, regras de status e mensagens de erro.
 // Os dados somem ao fechar o app.
-class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
+class FakeBackendTransport(seed: Boolean = true) {
     private class StoredUser(val user: User, var password: String?, var generation: Int = 1) {
         // Conta criada com o Google não tem senha; o app lê isso em hasPassword.
         val view: User get() = user.copy(hasPassword = password != null)
@@ -97,7 +98,10 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         if (seed) seedDemoData()
     }
 
-    override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult =
+    // Motor Ktor (MockEngine) que entrega as requisições do HttpClient a este backend simulado.
+    fun engine(): HttpClientEngine = scriptedEngine(::send)
+
+    suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult =
         mutex.withLock {
             try {
                 route(method, url, headers, body)
@@ -118,10 +122,10 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         val segments = path.split("/").filter { it.isNotEmpty() }
 
         when {
-            method == "POST" && path == "/signup" -> return signup(decode(body))
-            method == "POST" && path == "/signin" -> return signin(decode(body))
-            method == "POST" && path == "/auth/google" -> return googleSignin(decode(body))
-            method == "POST" && path == "/auth/refresh" -> return refresh(decode(body))
+            method == "POST" && path == ApiRoutes.REGISTER -> return signup(decode(body))
+            method == "POST" && path == ApiRoutes.LOGIN -> return signin(decode(body))
+            method == "POST" && path == ApiRoutes.GOOGLE -> return googleSignin(decode(body))
+            method == "POST" && path == ApiRoutes.REFRESH -> return refresh(decode(body))
             method == "POST" && path == "/password/forgot" -> return forgot(decode(body))
             method == "POST" && path == "/password/reset" -> return reset(decode(body))
         }

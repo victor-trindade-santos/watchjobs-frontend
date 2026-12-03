@@ -9,9 +9,9 @@ plugins {
     alias(libs.plugins.kotlinxSerialization)
 }
 
-// URL do backend definida no build, não no código (F7-05): -Pwatchjobs.apiUrl=https://api.exemplo.com
-// Vazia = cada plataforma usa a sua padrão de desenvolvimento.
-val apiUrl = providers.gradleProperty("watchjobs.apiUrl").orElse("")
+// URL do backend definida no build, não no código: -Pwatchjobs.apiUrl=https://api.exemplo.com ou a variável de ambiente WATCHJOBS_API_URL.
+// Vazia = cada plataforma usa a sua padrão de desenvolvimento (desktop/web: http://localhost:8081; emulador Android: http://10.0.2.2:8081).
+val apiUrl = providers.gradleProperty("watchjobs.apiUrl").orElse(providers.environmentVariable("WATCHJOBS_API_URL")).orElse("")
 // Push no Android (F04): dados públicos do app no Firebase. Vazios = push desligado.
 val fcmProps = listOf("appId", "apiKey", "projectId", "senderId").associateWith { key ->
     providers.gradleProperty("watchjobs.fcm.$key").orElse(providers.environmentVariable("WATCHJOBS_FCM_${key.uppercase()}")).orElse("")
@@ -74,11 +74,23 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.contentNegotiation)
+            implementation(libs.ktor.serialization.kotlinxJson)
+            // MockEngine também serve o modo demonstração (FakeBackendTransport), por isso fica no código principal.
+            implementation(libs.ktor.client.mock)
+            implementation(libs.navigation3.ui)
+            implementation(libs.lifecycle.viewmodel.navigation3)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
         }
         wasmJsMain.dependencies {
             implementation(libs.kotlinx.browser)
+            implementation(libs.ktor.client.js)
         }
         androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.activity.compose)
             implementation(libs.firebase.messaging)
             implementation(libs.androidx.credentials)

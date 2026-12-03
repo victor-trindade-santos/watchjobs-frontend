@@ -7,7 +7,7 @@ import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiException
 import com.watchjobs.data.remote.ApiJson
 import com.watchjobs.data.remote.HttpResult
-import com.watchjobs.data.remote.HttpTransport
+import com.watchjobs.data.remote.scriptedEngine
 import com.watchjobs.data.repository.AuthRepository
 import com.watchjobs.i18n.AppLanguage
 import com.watchjobs.i18n.I18n
@@ -35,9 +35,9 @@ import kotlin.test.assertTrue
 class GoogleLoginContractTest {
     private class Call(val method: String, val url: String, val body: String?)
 
-    private class ScriptedTransport(private val reply: (Call) -> HttpResult) : HttpTransport {
+    private class ScriptedTransport(private val reply: (Call) -> HttpResult) {
         val calls = mutableListOf<Call>()
-        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
+        suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
             val call = Call(method, url, body)
             calls += call
             return reply(call)
@@ -51,7 +51,7 @@ class GoogleLoginContractTest {
     private class Env(reply: (Call) -> HttpResult) {
         val transport = ScriptedTransport(reply)
         val storage = TokenStorage(InMemoryKeyValueStore(), ApiJson)
-        val repository = AuthRepository(ApiClient(transport, storage, "http://test"), storage)
+        val repository = AuthRepository(ApiClient(scriptedEngine(transport::send), storage, "http://test"), storage)
     }
 
     @AfterTest
