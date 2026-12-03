@@ -111,7 +111,7 @@ private fun DetailContent(detail: JobDetail, modifier: Modifier) {
         JobBadgeRow(JobBadges.of(job, detail.match), job.id)
         JobFacts(
             listOf(
-                "Nível" to (job.experienceLevel?.takeIf { it != ExperienceLevel.UNKNOWN }?.label ?: "Não informado"),
+                "Nível" to (job.levelLabel ?: "Não informado"),
                 "Contrato" to (job.jobType?.takeIf { it != JobType.UNKNOWN }?.label ?: "Não informado"),
                 "Fonte" to job.sourceName
             )

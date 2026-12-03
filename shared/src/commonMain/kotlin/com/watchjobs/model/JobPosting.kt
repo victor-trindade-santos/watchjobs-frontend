@@ -15,6 +15,7 @@ data class JobPosting(
     val rawLocation: String? = null,
     val workMode: WorkMode? = null,
     val experienceLevel: ExperienceLevel? = null,
+    val experienceLevelMax: ExperienceLevel? = null,
     val jobType: JobType? = null,
     val roleFamily: String? = null,
     val salaryMin: Double? = null,
@@ -36,6 +37,14 @@ data class JobPosting(
 ) {
     val placeLabel: String
         get() = listOfNotNull(locationCity, locationState).joinToString(", ").ifEmpty { rawLocation ?: "" }
+
+    // "Júnior–Pleno" quando o título traz uma faixa de nível.
+    val levelLabel: String?
+        get() {
+            val low = experienceLevel?.takeIf { it != ExperienceLevel.UNKNOWN } ?: return null
+            val high = experienceLevelMax?.takeIf { it != ExperienceLevel.UNKNOWN && it != low }
+            return if (high == null) low.label else "${low.label}–${high.label}"
+        }
 
     val expiresLabel: String
         get() = when (expiresInDays) {

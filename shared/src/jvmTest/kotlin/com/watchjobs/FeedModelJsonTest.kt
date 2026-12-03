@@ -1,5 +1,6 @@
 package com.watchjobs
 
+import com.watchjobs.model.ExperienceLevel
 import com.watchjobs.model.FeedItem
 import com.watchjobs.model.MatchResult
 import kotlinx.serialization.json.Json
@@ -26,6 +27,20 @@ class FeedModelJsonTest {
         assertEquals(1.0, match.penalty)
         assertEquals("Local", match.criteria.single().label)
         assertNull(match.criteria.single().missing)
+    }
+
+    @Test
+    fun `r3b fields decode and new or unknown levels are tolerated`() {
+        val job = """{"id":1,"title":"Dev","organizationName":"Acme","jobUrl":"https://x","sourceName":"s","experienceLevel":"MASTER","experienceLevelMax":"EXECUTIVE"}"""
+        val item = json.decodeFromString<FeedItem>("""{"job":$job,"score":1.0,"tier":"FULL","flex":"CITY","fill":true}""")
+        assertEquals("CITY", item.flex)
+        assertEquals(ExperienceLevel.MASTER, item.job.experienceLevel)
+        assertEquals(ExperienceLevel.UNKNOWN, item.job.experienceLevelMax)
+        val match = json.decodeFromString<MatchResult>("""{"score":9.0,"flex":"LEVEL","areaFactor":0.85,"locationFactor":0.5}""")
+        assertEquals("LEVEL", match.flex)
+        assertEquals(0.85, match.areaFactor)
+        assertEquals(0.5, match.locationFactor)
+        assertNull(json.decodeFromString<MatchResult>("""{"score":9.0}""").areaFactor)
     }
 
     @Test

@@ -284,7 +284,7 @@ private fun JobPostingCard(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Tag(job.expiresLabel, filled = job.expiresInDays <= 3)
-                    job.experienceLevel?.takeIf { it != ExperienceLevel.UNKNOWN }?.let { Tag(it.label) }
+                    job.levelLabel?.let { Tag(it) }
                     job.jobType?.takeIf { it != JobType.UNKNOWN }?.let { Tag(it.label) }
                     if (job.alreadySaved) Tag("Salva")
                 }

@@ -42,7 +42,10 @@ data class MatchResult(
     val languageMismatch: Boolean = false,
     val seniorityAmbiguous: Boolean = false,
     val coverage: Double = 1.0,
-    val penalty: Double = 1.0
+    val penalty: Double = 1.0,
+    val flex: String? = null,
+    val areaFactor: Double? = null,
+    val locationFactor: Double? = null
 )
 
 // tier é texto para tolerar valores novos do backend.
@@ -55,7 +58,8 @@ data class FeedItem(
     val tier: String = "FULL",
     val locationTier: Int? = null,
     val fill: Boolean = false,
-    val languageMismatch: Boolean = false
+    val languageMismatch: Boolean = false,
+    val flex: String? = null
 )
 
 @Serializable

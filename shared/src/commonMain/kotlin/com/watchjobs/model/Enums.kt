@@ -69,11 +69,14 @@ enum class ExperienceLevel(val label: String) {
     MID("Pleno"),
     SENIOR("Sênior"),
     SPECIALIST("Especialista"),
+    MASTER("Master"),
     LEAD("Liderança"),
+    MANAGER("Gerência"),
+    DIRECTOR("Diretoria"),
     UNKNOWN("Não informado");
 
     companion object {
-        val selectable = listOf(INTERN, TRAINEE, JUNIOR, MID, SENIOR, SPECIALIST, LEAD)
+        val selectable = listOf(INTERN, TRAINEE, JUNIOR, MID, SENIOR, SPECIALIST, MASTER, LEAD, MANAGER, DIRECTOR)
     }
 }
 
