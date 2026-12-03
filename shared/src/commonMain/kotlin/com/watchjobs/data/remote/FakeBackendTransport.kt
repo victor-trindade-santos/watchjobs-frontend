@@ -15,6 +15,9 @@ import com.watchjobs.data.dto.SigninRequest
 import com.watchjobs.data.dto.SignupRequest
 import com.watchjobs.model.Application
 import com.watchjobs.model.ApplicationStage
+import com.watchjobs.model.AffirmativeTag
+import com.watchjobs.model.Criterion
+import com.watchjobs.model.MatchResult
 import com.watchjobs.model.Board
 import com.watchjobs.model.BoardCard
 import com.watchjobs.model.BoardColumn
@@ -33,6 +36,7 @@ import com.watchjobs.model.User
 import com.watchjobs.platform.google.DEMO_GOOGLE_TOKEN_PREFIX
 import com.watchjobs.model.WorkMode
 import com.watchjobs.util.today
+import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DateTimeUnit
@@ -50,7 +54,7 @@ import kotlin.time.Duration.Companion.minutes
 // Backend simulado em memória, para rodar o app sem o Spring (modo demonstração).
 // Atende as mesmas rotas do backend, com as mesmas validações, regras de status e mensagens de erro.
 // Os dados somem ao fechar o app.
-class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
+class FakeBackendTransport(seed: Boolean = true) {
     private class StoredUser(val user: User, var password: String?, var generation: Int = 1) {
         // Conta criada com o Google não tem senha; o app lê isso em hasPassword.
         val view: User get() = user.copy(hasPassword = password != null)
@@ -97,7 +101,10 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         if (seed) seedDemoData()
     }
 
-    override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult =
+    // Motor Ktor (MockEngine) que entrega as requisições do HttpClient a este backend simulado.
+    fun engine(): HttpClientEngine = scriptedEngine(::send)
+
+    suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult =
         mutex.withLock {
             try {
                 route(method, url, headers, body)
@@ -118,10 +125,10 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         val segments = path.split("/").filter { it.isNotEmpty() }
 
         when {
-            method == "POST" && path == "/signup" -> return signup(decode(body))
-            method == "POST" && path == "/signin" -> return signin(decode(body))
-            method == "POST" && path == "/auth/google" -> return googleSignin(decode(body))
-            method == "POST" && path == "/auth/refresh" -> return refresh(decode(body))
+            method == "POST" && path == ApiRoutes.REGISTER -> return signup(decode(body))
+            method == "POST" && path == ApiRoutes.LOGIN -> return signin(decode(body))
+            method == "POST" && path == ApiRoutes.GOOGLE -> return googleSignin(decode(body))
+            method == "POST" && path == ApiRoutes.REFRESH -> return refresh(decode(body))
             method == "POST" && path == "/password/forgot" -> return forgot(decode(body))
             method == "POST" && path == "/password/reset" -> return reset(decode(body))
         }
@@ -644,7 +651,7 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         val posting = corpus.firstOrNull { it.id == id } ?: return error(404, "NOT_FOUND", "Vaga não encontrada")
         return when {
             method == "GET" && segments.size == 2 ->
-                ok(JobDetail(posting.forUser(userId), demoDescription(posting), demoSkills))
+                ok(JobDetail(posting.forUser(userId), demoDescription(posting), demoSkills, match = demoMatch(posting)))
             method == "POST" && segments.size == 3 && segments[2] == "save" -> saveFromCorpus(userId, posting)
             else -> notFound()
         }
@@ -703,6 +710,26 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
         return copy(alreadySaved = savedId != null && jobs.any { it.userId == userId && it.job.id == savedId })
     }
 
+    // As vagas 1004 e 1002 trazem nota, para exercitar degrau, idioma e nota reduzida.
+    private fun demoMatch(posting: JobPosting): MatchResult? = when (posting.id) {
+        1004L -> MatchResult(
+            score = 41.7,
+            criteria = listOf(
+                Criterion("role", 25, true, 0.6, 15.0, "Mesma área (MOBILE)"),
+                Criterion("location", 10, true, 0.3, 3.0, "Remota em outra cidade do país"),
+                Criterion("salary", 10, false, 0.0, 0.0, "Salário não informado", missing = "JOB")
+            ),
+            algoVersion = "rules-3", tier = "FULL", flex = "CITY", fillOnly = true, locationTier = 3,
+            languageMismatch = true, seniorityAmbiguous = true, coverage = 0.45, penalty = 0.75
+        )
+        1002L -> MatchResult(
+            score = 62.5,
+            criteria = listOf(Criterion("role", 25, true, 0.3, 7.5, "Área vizinha (FULLSTACK). Área vizinha: nota × 0,85")),
+            algoVersion = "rules-3", tier = "PARTIAL", flex = "LEVEL", fillOnly = true, areaFactor = 0.85
+        )
+        else -> null
+    }
+
     private fun demoDescription(posting: JobPosting) =
         "A ${posting.organizationName} está montando um time novo e procura ${posting.title}. Esta é uma vaga de demonstração. " +
             "Responsabilidades Desenvolver e manter serviços do produto principal. Revisar código do time. " +
@@ -721,8 +748,11 @@ class FakeBackendTransport(seed: Boolean = true) : HttpTransport {
             )
         corpus += posting(1001, "Senior Backend Engineer (Kotlin)", "Halden Labs", "São Paulo", "SP", "São Paulo, Brazil", WorkMode.HYBRID, ExperienceLevel.SENIOR, JobType.CLT, "Greenhouse", 27)
         corpus += posting(1002, "Desenvolvedor(a) Front-end Pleno", "Brisa Pagamentos", null, null, "Remote - Brazil", WorkMode.REMOTE, ExperienceLevel.MID, JobType.PJ, "Adzuna", 12, 9000.0, 12000.0)
+            .copy(openings = 2, experienceLevelMax = ExperienceLevel.SENIOR)
         corpus += posting(1003, "Data Engineer", "Lumen Saúde", "Rio de Janeiro", "RJ", "Rio de Janeiro - RJ", WorkMode.ON_SITE, null, null, "Greenhouse", 2)
+            .copy(affirmative = AffirmativeTag("EXCLUSIVE", listOf("PCD"), "ANY"))
         corpus += posting(1004, "Estágio em Desenvolvimento Mobile", "Halden Labs", "Florianópolis", "SC", "Florianópolis", WorkMode.HYBRID, ExperienceLevel.INTERN, JobType.INTERNSHIP, "Greenhouse", 30)
+            .copy(seniorityAmbiguous = true)
     }
 
     // ---------- utilitários ----------

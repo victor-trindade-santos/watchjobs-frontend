@@ -11,3 +11,5 @@ captures
 local.properties
 kotlin-js-store/
 bin/
+hs_err_pid*.log
+replay_pid*.log

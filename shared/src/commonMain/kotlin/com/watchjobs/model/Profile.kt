@@ -214,8 +214,67 @@ data class Preferences(
     val autoSearchEnabled: Boolean = false,
     val profileVersion: Int = 1,
     val confirmed: Boolean = false,
-    val roleFamilies: List<String> = emptyList()
+    val roleFamilies: List<String> = emptyList(),
+    val targetCountries: List<String> = emptyList(),
+    val remoteScope: String = "GLOBAL",
+    val effectiveRemoteCountries: List<String> = emptyList()
 )
+
+enum class RemoteScope(val label: String) {
+    GLOBAL("De qualquer país"),
+    TARGET_COUNTRIES("Só dos meus países-alvo"),
+    PROFILE_COUNTRY("Só do país do meu local");
+
+    companion object {
+        fun from(name: String?): RemoteScope = entries.firstOrNull { it.name == name } ?: GLOBAL
+    }
+}
+
+enum class AffirmativeGroup(val label: String) {
+    PCD("Pessoa com deficiência (PcD)"),
+    BLACK("Pessoa negra (preta ou parda)"),
+    INDIGENOUS("Pessoa indígena"),
+    WOMAN("Mulher (inclui mulher trans)"),
+    TRANS("Pessoa trans"),
+    LGBTQIA("LGBTQIA+ (orientação ou identidade)"),
+    AGE_50_PLUS("50 anos ou mais")
+}
+
+// Dado sensível (LGPD): o toString nunca mostra os grupos.
+@Serializable
+data class AffirmativeProfile(
+    val groups: List<String> = emptyList(),
+    val preferNotToSay: Boolean = false,
+    val consentGivenAt: String = "",
+    val consentTextVersion: String = "",
+    val updatedAt: String = ""
+) {
+    override fun toString() = "AffirmativeProfile(***)"
+}
+
+@Serializable
+data class AffirmativeProfileRequest(
+    val consent: Boolean,
+    val consentTextVersion: String,
+    val preferNotToSay: Boolean,
+    val groups: List<String>
+) {
+    override fun toString() = "AffirmativeProfileRequest(***)"
+}
+
+// Histórico mínimo do consentimento: sem nenhum dado sensível.
+@Serializable
+data class ConsentEvent(val action: String, val consentTextVersion: String, val occurredAt: String)
+
+// Mesma versão do texto de consentimento do backend (AffirmativeProfileService.CONSENT_TEXT_VERSION).
+object AffirmativeConsent {
+    const val VERSION = "afirmativo-2026-12"
+}
+
+// Igual a LanguagePolicy.MIN_LEVELS do backend: níveis B1 ou mais contam como idioma dominado.
+object LanguageLevels {
+    val FLUENT = setOf("B1", "B2", "C1", "C2", "NATIVE")
+}
 
 @Serializable
 data class PreferencesRequest(
@@ -229,7 +288,10 @@ data class PreferencesRequest(
     val location: LocationInput? = null,
     val desiredSkillIds: List<Long> = emptyList(),
     val desiredLanguageIds: List<Long> = emptyList(),
-    val autoSearchEnabled: Boolean? = null
+    val autoSearchEnabled: Boolean? = null,
+    // null = o servidor mantém o valor salvo; [] = limpa.
+    val targetCountries: List<String>? = null,
+    val remoteScope: String? = null
 )
 
 @Serializable

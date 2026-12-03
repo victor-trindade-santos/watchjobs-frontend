@@ -52,6 +52,8 @@ import com.watchjobs.model.ExperienceType
 import com.watchjobs.model.LocationInput
 import com.watchjobs.model.PersonalRequest
 import com.watchjobs.model.Preferences
+import com.watchjobs.model.RemoteScope
+import com.watchjobs.model.countryName
 import com.watchjobs.model.PreferredWorkMode
 import com.watchjobs.model.ProficiencyLevel
 import com.watchjobs.model.Profile
@@ -84,6 +86,8 @@ import com.watchjobs.util.parseBrDate
 import com.watchjobs.util.salaryRange
 import com.watchjobs.util.toBr
 import com.watchjobs.viewmodel.ProfileViewModel
+import com.watchjobs.viewmodel.AffirmativeStatus
+import com.watchjobs.viewmodel.AffirmativeStatusKind
 import kotlinx.datetime.LocalDate
 
 // Mesmo limite do backend (core.users.professional_objective).
@@ -108,7 +112,8 @@ fun ProfileScreen(
     onImport: () -> Unit,
     onSearchJobs: () -> Unit,
     showMessage: (String) -> Unit,
-    onDeleteAccount: () -> Unit = {}
+    onDeleteAccount: () -> Unit = {},
+    onAffirmative: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
@@ -177,6 +182,7 @@ fun ProfileScreen(
                         PersonalCard(profile) { dialog = ProfileDialog.Personal }
                         LinkedInCard(state.stats, onImport)
                         PreferencesCard(profile.preferences, onPreferences)
+                        AffirmativeCard(state.affirmativeStatus, onAffirmative)
                         StatsCard(state.stats)
                         SummaryCard(profile.summary) { level -> viewModel.correctLevel(level, done("Senioridade atualizada.")) }
                         AccountCard(onDeleteAccount)
@@ -501,6 +507,14 @@ private fun PreferencesCard(preferences: Preferences?, onEdit: () -> Unit) {
             InfoRow("Faixa salarial", salaryRange(preferences.salaryMin, preferences.salaryMax, "BRL")?.let { range ->
                 if (preferences.salaryMin != null && preferences.salaryMax != null) range.replace("–", " a ") else range
             } ?: "Não definida")
+            InfoRow("Países-alvo", preferences.targetCountries.joinToString(", ") { countryName(it) }.ifEmpty { "País do local" })
+            val scope = RemoteScope.from(preferences.remoteScope)
+            InfoRow(
+                "Vagas remotas",
+                scope.label,
+                note = if (scope == RemoteScope.GLOBAL || preferences.effectiveRemoteCountries.isEmpty()) null
+                else preferences.effectiveRemoteCountries.joinToString(", ") { countryName(it) }
+            )
             if (preferences.desiredSkills.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Skills", color = WatchJobsColors.Muted)
@@ -511,6 +525,19 @@ private fun PreferencesCard(preferences: Preferences?, onEdit: () -> Unit) {
             }
         }
         SecondaryButton("Editar preferências", onEdit, Modifier.fillMaxWidth().testTag("openPreferences"))
+    }
+}
+
+@Composable
+private fun AffirmativeCard(status: AffirmativeStatus?, onManage: () -> Unit) {
+    Panel("Grupos afirmativos (opcional)") {
+        val text = when (status?.kind) {
+            AffirmativeStatusKind.INFORMED -> "Informado em ${brDate(status.givenAt)}".trim()
+            AffirmativeStatusKind.PREFER_NOT_TO_SAY -> "Prefiro não dizer"
+            else -> "Não informado"
+        }
+        InfoRow("Status", text)
+        SecondaryButton("Gerenciar", onManage, Modifier.fillMaxWidth().testTag("openAffirmative"))
     }
 }
 

@@ -12,8 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -41,19 +39,18 @@ import com.watchjobs.ui.components.Panel
 import com.watchjobs.ui.components.PrimaryButton
 import com.watchjobs.ui.components.SecondaryButton
 import com.watchjobs.ui.theme.WatchJobsColors
-import com.watchjobs.viewmodel.SavedJobFormViewModel
+import com.watchjobs.viewmodel.SavedJobViewModel
 
 @Composable
 fun SavedJobFormScreen(
-    viewModel: SavedJobFormViewModel,
+    viewModel: SavedJobViewModel,
     onSaved: (String) -> Unit,
     onCancel: () -> Unit,
     onDocuments: (() -> Unit)? = null
 ) {
-    val state by viewModel.state.collectAsState()
-    val form = state.form
-    val errors = state.fieldErrors
-    val title = if (state.isEdit) "Editar vaga" else "Nova vaga"
+    val errors = viewModel.fieldErrors
+    val isEdit = viewModel.isEdit
+    val title = if (isEdit) "Editar vaga" else "Nova vaga"
     val uriHandler = LocalUriHandler.current
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
@@ -61,52 +58,52 @@ fun SavedJobFormScreen(
             Breadcrumb("Vagas salvas", title, onCancel)
             Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
             Text(
-                if (state.isEdit) "Atualize os dados e grave." else "Registre uma vaga que chamou sua atenção.",
+                if (isEdit) "Atualize os dados e grave." else "Registre uma vaga que chamou sua atenção.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WatchJobsColors.Muted
             )
-            if (state.isEdit && onDocuments != null) {
+            if (isEdit && onDocuments != null) {
                 GhostButton("Gerar currículo adaptado ou cover letter →", onDocuments, Modifier.testTag("openDocuments"), color = WatchJobsColors.Red)
             }
-            if (state.loading) {
+            if (viewModel.formLoading) {
                 LoadingBox()
                 return@PageContainer
             }
             Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                state.error?.let { ErrorBanner(it) }
+                viewModel.formError?.let { ErrorBanner(it) }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val wide = maxWidth >= 860.dp
                     val main: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            state.job?.takeIf { it.hasContent }?.let { job -> SavedJobContent(job) }
+                            viewModel.job?.takeIf { it.hasContent }?.let { job -> SavedJobContent(job) }
                             Panel("A vaga") {
-                                LabeledTextField("Cargo *", form.positionRole, { v -> viewModel.update("positionRole") { it.copy(positionRole = v) } }, error = errors["positionRole"], placeholder = "Ex.: Desenvolvedor Kotlin", tag = "jobRole")
-                                LabeledTextField("Empresa *", form.organizationName, { v -> viewModel.update("organizationName") { it.copy(organizationName = v) } }, error = errors["organizationName"], tag = "jobCompany")
-                                LabeledTextField("URL da vaga", form.jobUrl, { v -> viewModel.update("jobUrl") { it.copy(jobUrl = v) } }, error = errors["jobUrl"], placeholder = "https://", keyboardType = KeyboardType.Uri, tag = "jobUrl")
+                                LabeledTextField("Cargo *", viewModel.positionRole, viewModel::onPositionRole, error = errors["positionRole"], placeholder = "Ex.: Desenvolvedor Kotlin", tag = "jobRole")
+                                LabeledTextField("Empresa *", viewModel.organizationName, viewModel::onOrganizationName, error = errors["organizationName"], tag = "jobCompany")
+                                LabeledTextField("URL da vaga", viewModel.jobUrl, viewModel::onJobUrl, error = errors["jobUrl"], placeholder = "https://", keyboardType = KeyboardType.Uri, tag = "jobUrl")
                             }
                             Panel("Local") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    LabeledTextField("Cidade", form.locationCity, { v -> viewModel.update("locationCity") { it.copy(locationCity = v) } }, Modifier.weight(2f), error = errors["locationCity"], tag = "jobCity")
-                                    LabeledTextField("Estado", form.locationState, { v -> viewModel.update("locationState") { it.copy(locationState = v) } }, Modifier.weight(1f), error = errors["locationState"], tag = "jobState")
-                                    LabeledTextField("País", form.locationCountryCode, { v -> viewModel.update("locationCountryCode") { it.copy(locationCountryCode = v.uppercase().take(2)) } }, Modifier.weight(1f), error = errors["locationCountryCode"], placeholder = "BR", tag = "jobCountry")
+                                    LabeledTextField("Cidade", viewModel.locationCity, viewModel::onLocationCity, Modifier.weight(2f), error = errors["locationCity"], tag = "jobCity")
+                                    LabeledTextField("Estado", viewModel.locationState, viewModel::onLocationState, Modifier.weight(1f), error = errors["locationState"], tag = "jobState")
+                                    LabeledTextField("País", viewModel.locationCountryCode, viewModel::onLocationCountryCode, Modifier.weight(1f), error = errors["locationCountryCode"], placeholder = "BR", tag = "jobCountry")
                                 }
                             }
                             Panel("Detalhes") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    DropdownField("Modo de trabalho", WorkMode.selectable, form.workMode, { it.label }, { v -> viewModel.update("workMode") { it.copy(workMode = v) } }, Modifier.weight(1f), tag = "jobWorkMode")
-                                    DropdownField("Nível", ExperienceLevel.selectable, form.experienceLevel, { it.label }, { v -> viewModel.update("experienceLevel") { it.copy(experienceLevel = v) } }, Modifier.weight(1f), tag = "jobLevel")
-                                    DropdownField("Contrato", JobType.selectable, form.jobType, { it.label }, { v -> viewModel.update("jobType") { it.copy(jobType = v) } }, Modifier.weight(1f), tag = "jobType")
+                                    DropdownField("Modo de trabalho", WorkMode.selectable, viewModel.workMode, { it.label }, viewModel::onWorkMode, Modifier.weight(1f), tag = "jobWorkMode")
+                                    DropdownField("Nível", ExperienceLevel.selectable, viewModel.experienceLevel, { it.label }, viewModel::onExperienceLevel, Modifier.weight(1f), tag = "jobLevel")
+                                    DropdownField("Contrato", JobType.selectable, viewModel.jobType, { it.label }, viewModel::onJobType, Modifier.weight(1f), tag = "jobType")
                                 }
                             }
                             Panel("Salário") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    LabeledTextField("Mínimo", form.salaryMin, { v -> viewModel.update("salaryMin") { it.copy(salaryMin = v) } }, Modifier.weight(2f), error = errors["salaryMin"], placeholder = "8.000,00", keyboardType = KeyboardType.Decimal, tag = "jobSalaryMin")
-                                    LabeledTextField("Máximo", form.salaryMax, { v -> viewModel.update("salaryMax") { it.copy(salaryMax = v) } }, Modifier.weight(2f), error = errors["salaryMax"], placeholder = "12.000,00", keyboardType = KeyboardType.Decimal, tag = "jobSalaryMax")
-                                    LabeledTextField("Moeda", form.salaryCurrency, { v -> viewModel.update("salaryCurrency") { it.copy(salaryCurrency = v.uppercase().take(3)) } }, Modifier.weight(1f), error = errors["salaryCurrency"], placeholder = "BRL", tag = "jobCurrency")
+                                    LabeledTextField("Mínimo", viewModel.salaryMin, viewModel::onSalaryMin, Modifier.weight(2f), error = errors["salaryMin"], placeholder = "8.000,00", keyboardType = KeyboardType.Decimal, tag = "jobSalaryMin")
+                                    LabeledTextField("Máximo", viewModel.salaryMax, viewModel::onSalaryMax, Modifier.weight(2f), error = errors["salaryMax"], placeholder = "12.000,00", keyboardType = KeyboardType.Decimal, tag = "jobSalaryMax")
+                                    LabeledTextField("Moeda", viewModel.salaryCurrency, viewModel::onSalaryCurrency, Modifier.weight(1f), error = errors["salaryCurrency"], placeholder = "BRL", tag = "jobCurrency")
                                 }
                             }
                             Panel("Notas") {
-                                LabeledTextField("Anotações", form.notes, { v -> viewModel.update("notes") { it.copy(notes = v) } }, error = errors["notes"], singleLine = false, minLines = 4, placeholder = "Quem indicou, benefícios, próximos passos…", tag = "jobNotes")
+                                LabeledTextField("Anotações", viewModel.notes, viewModel::onNotes, error = errors["notes"], singleLine = false, minLines = 4, placeholder = "Quem indicou, benefícios, próximos passos…", tag = "jobNotes")
                             }
                         }
                     }
@@ -116,14 +113,14 @@ fun SavedJobFormScreen(
                                 DropdownField(
                                     label = "Status da vaga *",
                                     options = SavedJobStatus.entries,
-                                    selected = form.status,
+                                    selected = viewModel.status,
                                     optionLabel = { it.label },
-                                    onSelect = { v -> viewModel.update("status") { it.copy(status = v) } },
+                                    onSelect = viewModel::onStatus,
                                     error = errors["status"],
                                     allowEmpty = false,
                                     tag = "jobStatus"
                                 )
-                                if (state.hasApplication) {
+                                if (viewModel.hasApplication) {
                                     Text(
                                         "Esta vaga tem candidatura: o status é copiado para ela. Para voltar a Salva, exclua a candidatura.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -131,15 +128,15 @@ fun SavedJobFormScreen(
                                     )
                                 }
                             }
-                            PrimaryButton("Gravar", { viewModel.save(onSaved) }, Modifier.fillMaxWidth().testTag("saveButton"), loading = state.saving)
-                            form.jobUrl.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { url ->
+                            PrimaryButton("Gravar", { viewModel.gravar(onSaved) }, Modifier.fillMaxWidth().testTag("saveButton"), loading = viewModel.saving)
+                            viewModel.jobUrl.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { url ->
                                 SecondaryButton(
                                     "Acessar página original",
                                     { runCatching { uriHandler.openUri(url) } },
                                     Modifier.fillMaxWidth().testTag("openJob")
                                 )
                             }
-                            SecondaryButton("Limpar Campos", viewModel::clear, Modifier.fillMaxWidth().testTag("clearButton"))
+                            SecondaryButton("Limpar Campos", viewModel::limparCampos, Modifier.fillMaxWidth().testTag("clearButton"))
                             GhostButton("Cancelar", onCancel, Modifier.fillMaxWidth())
                         }
                     }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -186,7 +187,8 @@ private fun FeedResults(
                 }
             }
             else -> {
-                items(state.items, key = { it.job.id }) { item ->
+                itemsIndexed(state.items, key = { _, it -> it.job.id }) { index, item ->
+                    if (item.fill && state.items.take(index).none { it.fill }) FillDivider(Modifier.widthIn(max = pageWidth))
                     JobMatchCard(
                         item = item,
                         saving = item.job.id in state.savingIds,
@@ -335,6 +337,7 @@ fun JobMatchCard(
                     color = WatchJobsColors.Muted
                 )
                 Text(job.title, style = MaterialTheme.typography.titleLarge, color = WatchJobsColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                JobBadgeRow(JobBadges.of(item), job.id)
                 job.descriptionSnippet?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = WatchJobsColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -400,6 +403,27 @@ fun JobMatchCard(
     }
 }
 
+@Composable
+private fun FillDivider(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("fillDivider")) {
+        SectionLabel("Para completar sua lista", color = WatchJobsColors.Muted)
+        Hairline(Modifier.padding(top = 6.dp))
+    }
+}
+
+// Selo com borda: o vermelho continua reservado ao match e às ações.
+@Composable
+fun JobBadgeRow(badges: List<JobBadge>, jobId: Long) {
+    if (badges.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        badges.forEach { badge ->
+            Box(Modifier.border(1.dp, WatchJobsColors.Muted).padding(horizontal = 8.dp, vertical = 3.dp).testTag("badge_${badge.key}_$jobId")) {
+                Text(badge.text, style = MaterialTheme.typography.labelSmall, color = WatchJobsColors.Ink)
+            }
+        }
+    }
+}
+
 // Etiqueta neutra: o vermelho fica para o match e as ações principais.
 @Composable
 private fun SkillTag(text: String) {
@@ -456,8 +480,11 @@ fun DiscoverScreen(
             if (result.items.isEmpty()) {
                 item { PageContainer { EmptyState("Nada por enquanto", "Tente outro termo ou aguarde o aviso das outras fontes.") } }
             } else {
-                items(result.items, key = { it.job.id }) { item ->
-                    PageContainer { JobMatchCard(item, saving = false, onView = { onView(item.job.id) }, onSave = { onView(item.job.id) }) }
+                itemsIndexed(result.items, key = { _, it -> it.job.id }) { index, item ->
+                    PageContainer {
+                        if (item.fill && result.items.take(index).none { it.fill }) FillDivider()
+                        JobMatchCard(item, saving = false, onView = { onView(item.job.id) }, onSave = { onView(item.job.id) })
+                    }
                 }
             }
         }

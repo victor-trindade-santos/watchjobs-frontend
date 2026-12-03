@@ -12,9 +12,9 @@ import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
 import com.watchjobs.data.remote.HttpResult
-import com.watchjobs.data.remote.HttpTransport
+import com.watchjobs.data.remote.scriptedEngine
 import com.watchjobs.data.repository.DocumentRepository
-import com.watchjobs.data.repository.SavedJobRepository
+import com.watchjobs.data.repository.SavedJobRepositorioRemoto
 import com.watchjobs.ui.documents.DocumentsScreen
 import com.watchjobs.ui.documents.decodeBase64
 import com.watchjobs.viewmodel.DocumentsViewModel
@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 // F10: escolher a vaga, gerar, ver avisos, editar e salvar nova versão.
 @OptIn(ExperimentalTestApi::class)
 class DocumentsScreenTest {
-    private class FakeDocuments : HttpTransport {
+    private class FakeDocuments {
         val calls = CopyOnWriteArrayList<String>()
         var version = 0
         var content = ""
@@ -42,7 +42,7 @@ class DocumentsScreenTest {
                 "versions":[$versions],"updatedAt":"2026-01-20T10:00:00Z"}"""
         }
 
-        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
+        suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
             val path = url.substringAfter("http://test")
             calls += "$method $path"
             return when {
@@ -72,8 +72,8 @@ class DocumentsScreenTest {
     @Test
     fun generateReviewEditAndSaveVersion() = runDesktopComposeUiTest(width = 1280, height = 1400) {
         val transport = FakeDocuments()
-        val api = ApiClient(transport, TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")
-        val vm = DocumentsViewModel(DocumentRepository(api), SavedJobRepository(api))
+        val api = ApiClient(scriptedEngine(transport::send), TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")
+        val vm = DocumentsViewModel(DocumentRepository(api), SavedJobRepositorioRemoto(api))
         val messages = mutableListOf<String>()
         setContent { DocumentsScreen(vm, onOpenProfile = {}, showMessage = { messages += it }) }
         waitUntil(timeoutMillis = 5_000) { !vm.state.value.loading }

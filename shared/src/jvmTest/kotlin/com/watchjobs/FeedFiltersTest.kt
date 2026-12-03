@@ -5,7 +5,7 @@ import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
 import com.watchjobs.data.remote.HttpResult
-import com.watchjobs.data.remote.HttpTransport
+import com.watchjobs.data.remote.scriptedEngine
 import com.watchjobs.data.repository.FeedRepository
 import com.watchjobs.data.repository.JobSearchRepository
 import com.watchjobs.model.WorkMode
@@ -21,9 +21,9 @@ import kotlin.test.assertTrue
 
 // Busca manual: mexer nos filtros não consulta o backend; só o botão "Buscar vagas" envia.
 class FeedFiltersTest {
-    private class RecordingTransport : HttpTransport {
+    private class RecordingTransport {
         val feedCalls = CopyOnWriteArrayList<String>()
-        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult = when {
+        suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult = when {
             "/jobs/feed" in url -> {
                 feedCalls += url
                 HttpResult(200, """{"items":[],"page":0,"size":20,"total":0}""")
@@ -41,7 +41,7 @@ class FeedFiltersTest {
     @Test
     fun filtersOnlyApplyOnButtonClick() = runBlocking {
         val transport = RecordingTransport()
-        val api = ApiClient(transport, TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")
+        val api = ApiClient(scriptedEngine(transport::send), TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")
         val viewModel = FeedViewModel(FeedRepository(api), JobSearchRepository(api))
         transport.awaitCalls(1)
 

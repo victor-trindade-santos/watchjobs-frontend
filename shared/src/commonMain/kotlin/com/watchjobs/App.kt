@@ -21,9 +21,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -36,11 +37,15 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.watchjobs.data.remote.FakeBackendTransport
 import com.watchjobs.data.repository.FeedQuery
 import com.watchjobs.data.repository.JobSearchQuery
-import com.watchjobs.ui.application.ApplicationFormScreen
-import com.watchjobs.ui.application.ApplicationListScreen
+import com.watchjobs.navigation.NoTransition
+import com.watchjobs.ui.application.ApplicationCrud
 import com.watchjobs.ui.auth.DeleteAccountDialog
 import com.watchjobs.ui.auth.ForgotPasswordScreen
 import com.watchjobs.ui.auth.LoginScreen
@@ -50,20 +55,17 @@ import com.watchjobs.ui.components.MainTab
 import com.watchjobs.ui.components.UserMenuAction
 import com.watchjobs.ui.jobs.JobDetailScreen
 import com.watchjobs.ui.jobs.JobSearchScreen
-import com.watchjobs.ui.savedjob.SavedJobFormScreen
-import com.watchjobs.ui.savedjob.SavedJobListScreen
+import com.watchjobs.ui.savedjob.SavedJobCrud
 import com.watchjobs.ui.theme.WatchJobsColors
 import com.watchjobs.ui.theme.WatchJobsTheme
 import com.watchjobs.viewmodel.DeleteAccountViewModel
 import com.watchjobs.viewmodel.ForgotPasswordViewModel
 import com.watchjobs.viewmodel.GoogleSignInViewModel
-import com.watchjobs.viewmodel.ApplicationFormViewModel
-import com.watchjobs.viewmodel.ApplicationListViewModel
+import com.watchjobs.viewmodel.ApplicationViewModel
 import com.watchjobs.viewmodel.JobDetailViewModel
 import com.watchjobs.viewmodel.JobSearchViewModel
 import com.watchjobs.viewmodel.LoginViewModel
-import com.watchjobs.viewmodel.SavedJobFormViewModel
-import com.watchjobs.viewmodel.SavedJobListViewModel
+import com.watchjobs.viewmodel.SavedJobViewModel
 import com.watchjobs.viewmodel.SignupViewModel
 import com.watchjobs.ui.board.BoardScreen
 import com.watchjobs.ui.analytics.AnalyticsScreen
@@ -79,6 +81,8 @@ import com.watchjobs.push.requestPushToken
 import com.watchjobs.viewmodel.NotificationCenter
 import com.watchjobs.viewmodel.NotificationCenterState
 import com.watchjobs.ui.profile.LinkedInImportScreen
+import com.watchjobs.ui.profile.AffirmativeProfileScreen
+import com.watchjobs.viewmodel.AffirmativeProfileViewModel
 import com.watchjobs.ui.profile.PreferencesScreen
 import com.watchjobs.ui.profile.ProfileScreen
 import com.watchjobs.ui.onboarding.ProvideTour
@@ -114,7 +118,8 @@ import com.watchjobs.ui.splash.SplashScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Navegação por estado simples: a tela atual fica numa variável e um "when" decide o que mostrar.
+// Navegação de nível 1 (entre telas e CRUDs) com Navigation3: a pilha de telas é uma lista observável e o
+// NavDisplay mostra a última. O nível 2 (listagem <-> formulário de cada CRUD) fica em SavedJobCrud e ApplicationCrud.
 sealed interface Screen {
     // Páginas públicas da web (landing e textos legais).
     data object Landing : Screen
@@ -133,6 +138,7 @@ sealed interface Screen {
     data object Notifications : Screen
     data object Profile : Screen
     data class Preferences(val autoFill: Boolean = false) : Screen
+    data object AffirmativeProfile : Screen
     data object LinkedInImport : Screen
     data object Board : Screen
     data object Analytics : Screen
@@ -163,7 +169,9 @@ fun App(container: AppContainer = remember { AppContainer() }) {
 @Composable
 private fun AppRoot(container: AppContainer) {
     // Toda abertura passa pela tela de carregamento, que decide o destino (app, landing ou login).
-    var screen by remember { mutableStateOf<Screen>(Screen.Starting) }
+    val backStack = remember { mutableStateListOf<Screen>(Screen.Starting) }
+    val screen by remember { derivedStateOf { backStack.last() } }
+    var reselectCount by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val center = remember { NotificationCenter(container.notificationRepository, scope) }
@@ -172,7 +180,24 @@ private fun AppRoot(container: AppContainer) {
     var tourVisible by remember { mutableStateOf(false) }
     var tourChecked by remember { mutableStateOf(false) }
     val navigate: (Screen, String?) -> Unit = { target, message ->
-        screen = target
+        val top = backStack.last()
+        when {
+            top == target -> Unit
+            // Entre páginas públicas (landing, login, cadastro...) a pilha cresce, e o voltar retorna à anterior.
+            top.isPublic() && target.isPublic() -> {
+                val existing = backStack.indexOfLast { it::class == target::class }
+                if (existing >= 0) {
+                    while (backStack.lastIndex > existing) backStack.removeAt(backStack.lastIndex)
+                    backStack[existing] = target
+                } else {
+                    backStack.add(target)
+                }
+            }
+            else -> {
+                backStack.add(target)
+                backStack.removeRange(0, backStack.size - 1)
+            }
+        }
         if (message != null) {
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -261,8 +286,8 @@ private fun AppRoot(container: AppContainer) {
         ProvideTour(tour) {
             Column(Modifier.fillMaxSize()) {
                 if (container.demoMode && screen != Screen.Starting && screen != Screen.Landing) DemoBanner()
-                ScreenHost(screen) { current ->
-                    AppScreen(current, container, navigate, scope, centerState.unread, refreshUnread, center, centerState, startTour)
+                ScreenHost(backStack, onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }) { current ->
+                    AppScreen(current, container, navigate, scope, centerState.unread, refreshUnread, center, centerState, startTour, reselectCount) { reselectCount++ }
                 }
             }
         }
@@ -288,7 +313,9 @@ private fun AppScreen(
     refreshUnread: () -> Unit,
     center: NotificationCenter,
     centerState: NotificationCenterState,
-    startTour: () -> Unit
+    startTour: () -> Unit,
+    reselectCount: Int,
+    onReselect: () -> Unit
 ) {
     var showDeleteAccount by remember { mutableStateOf(false) }
     val demo = container.demoMode
@@ -375,7 +402,7 @@ private fun AppScreen(
             currentTab = when (current) {
                 is Screen.Applications, is Screen.ApplicationForm, is Screen.Board -> MainTab.APPLICATIONS
                 is Screen.JobSearch, is Screen.JobDetail, is Screen.Discover, is Screen.Notifications -> MainTab.JOB_SEARCH
-                is Screen.Profile, is Screen.Preferences, is Screen.LinkedInImport, is Screen.Documents -> MainTab.PROFILE
+                is Screen.Profile, is Screen.Preferences, is Screen.AffirmativeProfile, is Screen.LinkedInImport, is Screen.Documents -> MainTab.PROFILE
                 is Screen.Analytics -> MainTab.ANALYTICS
                 else -> MainTab.SAVED_JOBS
             },
@@ -387,7 +414,8 @@ private fun AppScreen(
                     MainTab.ANALYTICS -> Screen.Analytics
                     MainTab.PROFILE -> Screen.Profile
                 }
-                navigate(target, null)
+                // Tocar na aba que já está aberta volta o CRUD para a listagem (nível 2).
+                if (target == current) onReselect() else navigate(target, null)
             },
             tabs = if (demo) listOf(MainTab.JOB_SEARCH, MainTab.SAVED_JOBS, MainTab.APPLICATIONS) else MainTab.entries,
             unreadCount = if (demo) null else unread,
@@ -415,37 +443,32 @@ private fun AppScreen(
                 }
             }
         ) {
-            val backToJobs: (String) -> Unit = { message -> navigate(Screen.SavedJobs, message) }
-            val backToApplications: (String) -> Unit = { message -> navigate(Screen.Applications, message) }
             when (current) {
-                Screen.SavedJobs -> SavedJobListScreen(
-                    viewModel = viewModel { SavedJobListViewModel(container.savedJobRepository, container.applicationRepository) },
-                    onNew = { navigate(Screen.SavedJobForm(), null) },
-                    onEdit = { id -> navigate(Screen.SavedJobForm(id), null) },
-                    onApply = { id -> navigate(Screen.ApplicationForm(savedJobId = id), null) },
-                    showMessage = { message -> navigate(Screen.SavedJobs, message) }
-                )
-                is Screen.SavedJobForm -> SavedJobFormScreen(
-                    viewModel = viewModel { SavedJobFormViewModel(current.id, container.savedJobRepository, container.applicationRepository) },
-                    onSaved = backToJobs,
-                    onCancel = { navigate(Screen.SavedJobs, null) },
-                    onDocuments = if (demo) null else ({ current.id?.let { navigate(Screen.Documents(it), null) } })
-                )
-                Screen.Applications -> ApplicationListScreen(
-                    viewModel = viewModel { ApplicationListViewModel(container.applicationRepository, container.savedJobRepository) },
-                    onNew = { navigate(Screen.ApplicationForm(), null) },
-                    onEdit = { id -> navigate(Screen.ApplicationForm(id), null) },
-                    onOpenSavedJob = { id -> navigate(Screen.SavedJobForm(id), null) },
-                    showMessage = { message -> navigate(Screen.Applications, message) }
-                )
-                is Screen.ApplicationForm -> ApplicationFormScreen(
-                    viewModel = viewModel {
-                        ApplicationFormViewModel(current.id, current.savedJobId, container.applicationRepository, container.savedJobRepository)
-                    },
-                    onSaved = backToApplications,
-                    onCancel = { navigate(Screen.Applications, null) },
-                    onNewSavedJob = { navigate(Screen.SavedJobForm(), null) }
-                )
+                Screen.SavedJobs, is Screen.SavedJobForm -> {
+                    val form = current as? Screen.SavedJobForm
+                    SavedJobCrud(
+                        viewModel = viewModel { SavedJobViewModel(container.savedJobRepository, container.applicationRepository) },
+                        openForm = form != null,
+                        openFormId = form?.id,
+                        reselectCount = reselectCount,
+                        onApply = { id -> navigate(Screen.ApplicationForm(savedJobId = id), null) },
+                        onDocuments = if (demo) null else ({ id -> navigate(Screen.Documents(id), null) }),
+                        showMessage = { message -> navigate(current, message) }
+                    )
+                }
+                Screen.Applications, is Screen.ApplicationForm -> {
+                    val form = current as? Screen.ApplicationForm
+                    ApplicationCrud(
+                        viewModel = viewModel { ApplicationViewModel(container.applicationRepository, container.savedJobRepository) },
+                        openForm = form != null,
+                        openFormId = form?.id,
+                        preselectedSavedJobId = form?.savedJobId,
+                        reselectCount = reselectCount,
+                        onOpenSavedJob = { id -> navigate(Screen.SavedJobForm(id), null) },
+                        onNewSavedJob = { navigate(Screen.SavedJobForm(), null) },
+                        showMessage = { message -> navigate(current, message) }
+                    )
+                }
                 Screen.JobSearch -> if (demo) {
                     JobSearchScreen(
                         viewModel = viewModel {
@@ -488,10 +511,17 @@ private fun AppScreen(
                 Screen.Profile -> ProfileScreen(
                     viewModel = viewModel { ProfileViewModel(container.profileRepository, container.catalogRepository) },
                     onPreferences = { navigate(Screen.Preferences(), null) },
+                    onAffirmative = { navigate(Screen.AffirmativeProfile, null) },
                     onImport = { navigate(Screen.LinkedInImport, null) },
                     onSearchJobs = { navigate(Screen.JobSearch, null) },
                     onDeleteAccount = { showDeleteAccount = true },
                     showMessage = { message -> navigate(Screen.Profile, message) }
+                )
+                Screen.AffirmativeProfile -> AffirmativeProfileScreen(
+                    viewModel = viewModel { AffirmativeProfileViewModel(container.profileRepository) },
+                    onBack = { navigate(Screen.Profile, null) },
+                    onOpenPrivacy = { navigate(Screen.Privacy, null) },
+                    showMessage = { message -> navigate(Screen.AffirmativeProfile, message) }
                 )
                 is Screen.Preferences -> PreferencesScreen(
                     viewModel = viewModel { PreferencesViewModel(container.profileRepository, container.catalogRepository, current.autoFill) },
@@ -567,19 +597,31 @@ private fun StartingScreen(container: AppContainer, center: NotificationCenter, 
     SplashScreen(container.platform, progress, status)
 }
 
-// Cada tela ganha o seu próprio ViewModelStore, que é limpo ao sair dela (os ViewModels são descartados).
+// Cada tela da pilha de nível 1 tem o seu ViewModelStore (decorator do Navigation3): os ViewModels vivem
+// enquanto a tela está na pilha e são descartados quando ela sai. O dono raiz existe porque o desktop não tem um.
 @Composable
-private fun ScreenHost(screen: Screen, content: @Composable (Screen) -> Unit) {
-    val owner = remember(screen) {
+private fun ScreenHost(backStack: List<Screen>, onBack: () -> Unit, content: @Composable (Screen) -> Unit) {
+    val rootOwner = remember {
         object : ViewModelStoreOwner {
             override val viewModelStore = ViewModelStore()
         }
     }
-    DisposableEffect(owner) {
-        onDispose { owner.viewModelStore.clear() }
+    DisposableEffect(rootOwner) {
+        onDispose { rootOwner.viewModelStore.clear() }
     }
-    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-        key(screen) { content(screen) }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides rootOwner) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = onBack,
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator()
+            ),
+            transitionSpec = NoTransition,
+            popTransitionSpec = NoTransition,
+            predictivePopTransitionSpec = { NoTransition() },
+            entryProvider = { key -> NavEntry(key) { content(key) } }
+        )
     }
 }
 

@@ -10,6 +10,8 @@ import com.watchjobs.model.ExperienceLevel
 import com.watchjobs.model.ExperienceRequest
 import com.watchjobs.model.JobType
 import com.watchjobs.model.LanguageOption
+import com.watchjobs.model.LanguageLevels
+import com.watchjobs.model.RemoteScope
 import com.watchjobs.model.LocationInput
 import com.watchjobs.model.OrganizationOption
 import com.watchjobs.model.PersonalRequest
@@ -40,8 +42,14 @@ data class ProfileState(
     val languages: List<LanguageOption> = emptyList(),
     val educations: List<EducationOption> = emptyList(),
     val skillOptions: List<SkillOption> = emptyList(),
-    val organizationOptions: List<OrganizationOption> = emptyList()
+    val organizationOptions: List<OrganizationOption> = emptyList(),
+    // Só o status do card "Grupos afirmativos": nunca os grupos (dado sensível).
+    val affirmativeStatus: AffirmativeStatus? = null
 )
+
+enum class AffirmativeStatusKind { NOT_INFORMED, PREFER_NOT_TO_SAY, INFORMED }
+
+data class AffirmativeStatus(val kind: AffirmativeStatusKind, val givenAt: String? = null)
 
 // Perfil (F3-11): dados pessoais e os quatro CRUDs. Toda alteração recarrega o perfil (e o perfil deduzido).
 class ProfileViewModel(
@@ -67,8 +75,20 @@ class ProfileViewModel(
             mutableState.update { it.copy(profile = profile, loading = false, error = null) }
         }
         loadStats()
+        loadAffirmativeStatus()
     }
 
+    private fun loadAffirmativeStatus() {
+        viewModelScope.launchRequest(onError = {}) {
+            val saved = repository.affirmative()
+            val status = when {
+                saved == null -> AffirmativeStatus(AffirmativeStatusKind.NOT_INFORMED)
+                saved.preferNotToSay || saved.groups.isEmpty() -> AffirmativeStatus(AffirmativeStatusKind.PREFER_NOT_TO_SAY, saved.consentGivenAt)
+                else -> AffirmativeStatus(AffirmativeStatusKind.INFORMED, saved.consentGivenAt)
+            }
+            mutableState.update { it.copy(affirmativeStatus = status) }
+        }
+    }
     // Números do cartão de estatísticas; se falharem, o resto do perfil continua aparecendo.
     private fun loadStats() {
         viewModelScope.launchRequest(onError = {}) {
@@ -145,6 +165,9 @@ class ProfileViewModel(
     }
 }
 
+private const val MAX_TARGET_COUNTRIES = 3
+private const val TARGET_COUNTRIES_ERROR = "Escolha no máximo 3 países"
+
 data class PreferencesForm(
     val roles: String = "",
     val keywords: String = "",
@@ -157,7 +180,11 @@ data class PreferencesForm(
     val state: String = "",
     val city: String = "",
     val desiredSkills: List<SkillRef> = emptyList(),
-    val autoSearch: Boolean = true
+    val autoSearch: Boolean = true,
+    val targetCountries: List<String> = emptyList(),
+    val remoteScope: RemoteScope = RemoteScope.GLOBAL,
+    // Só reenviados no salvamento (sem edição aqui): sem isso o PUT apagaria os idiomas desejados.
+    val desiredLanguageIds: List<Long> = emptyList()
 )
 
 data class PreferencesState(
@@ -169,7 +196,9 @@ data class PreferencesState(
     val skillOptions: List<SkillOption> = emptyList(),
     val suggestionAvailable: Boolean = false,
     val confirmed: Boolean = false,
-    val autoFilled: Boolean = false
+    val autoFilled: Boolean = false,
+    // Rótulos como "Inglês (B2)": idiomas do perfil com nível B1 ou mais.
+    val fluentLanguages: List<String> = emptyList()
 )
 
 // Preferências (F3-04, F3-11) com "Usar sugestões" (F3-12): a sugestão preenche o formulário e o usuário confirma.
@@ -204,25 +233,55 @@ class PreferencesViewModel(
                     state = p.location?.state.orEmpty(),
                     city = p.location?.city.orEmpty(),
                     desiredSkills = p.desiredSkills,
-                    autoSearch = if (p.confirmed) p.autoSearchEnabled else true
+                    autoSearch = if (p.confirmed) p.autoSearchEnabled else true,
+                    targetCountries = p.targetCountries,
+                    remoteScope = RemoteScope.from(p.remoteScope),
+                    desiredLanguageIds = p.desiredLanguages.map { it.id }
                 )
             } ?: PreferencesForm()
+            val fluent = runCatching { repository.profile().languages }.getOrNull().orEmpty()
+                .filter { it.proficiencyLevel in LanguageLevels.FLUENT }
+                .map { "${it.languageName} (${it.proficiencyLevel})" }
             val usable = suggestion != null && (suggestion.preferredRoles.isNotEmpty() || suggestion.preferredExperienceLevel != null)
             // Depois de importar um currículo, o formulário já vem preenchido; nada é salvo até o usuário confirmar.
             val prefill = autoFill && usable && current?.confirmed != true
+            val suggested = if (prefill && suggestion != null) form.withSuggestion(suggestion) else form
+            // Perfil novo: o país do local já vem como país-alvo, com escopo restrito aos países-alvo. Quem já confirmou mantém o que o servidor mandou.
+            val newProfile = current == null || !current.confirmed
+            val initial = if (newProfile && suggested.targetCountries.isEmpty() && suggested.country.trim().length == 2) {
+                suggested.copy(targetCountries = listOf(suggested.country.trim().uppercase()), remoteScope = RemoteScope.TARGET_COUNTRIES)
+            } else suggested
             mutableState.update {
                 it.copy(
-                    form = if (prefill && suggestion != null) form.withSuggestion(suggestion) else form,
+                    form = initial,
                     loading = false,
                     confirmed = current?.confirmed == true,
                     suggestionAvailable = usable,
-                    autoFilled = prefill
+                    autoFilled = prefill,
+                    fluentLanguages = fluent
                 )
             }
         }
     }
 
     fun update(change: (PreferencesForm) -> PreferencesForm) = mutableState.update { it.copy(form = change(it.form)) }
+
+    fun addCountry(code: String) {
+        val normalized = code.trim().uppercase()
+        val form = state.value.form
+        if (normalized.length != 2 || normalized in form.targetCountries) return
+        if (form.targetCountries.size >= MAX_TARGET_COUNTRIES) {
+            mutableState.update { it.copy(fieldErrors = it.fieldErrors + ("targetCountries" to TARGET_COUNTRIES_ERROR)) }
+            return
+        }
+        mutableState.update { it.copy(form = form.copy(targetCountries = form.targetCountries + normalized), fieldErrors = it.fieldErrors - "targetCountries") }
+    }
+
+    fun removeCountry(code: String) = mutableState.update {
+        it.copy(form = it.form.copy(targetCountries = it.form.targetCountries - code), fieldErrors = it.fieldErrors - "targetCountries")
+    }
+
+    fun setRemoteScope(scope: RemoteScope) = update { it.copy(remoteScope = scope) }
 
     fun searchSkills(q: String) {
         searchJob?.cancel()
@@ -266,6 +325,7 @@ class PreferencesViewModel(
             if (roles.isEmpty()) put("preferredRoles", "Informe pelo menos um cargo")
             if (form.salaryMin.isNotBlank() && min == null) put("salaryMin", "Número inválido")
             if (form.salaryMax.isNotBlank() && max == null) put("salaryMax", "Número inválido")
+            if (form.targetCountries.size > MAX_TARGET_COUNTRIES) put("targetCountries", TARGET_COUNTRIES_ERROR)
         }
         if (errors.isNotEmpty()) {
             mutableState.update { it.copy(fieldErrors = errors, error = "Confira os campos destacados.") }
@@ -288,7 +348,10 @@ class PreferencesViewModel(
                         LocationInput(it.uppercase(), form.state.trim().ifEmpty { null }, form.city.trim().ifEmpty { null })
                     },
                     desiredSkillIds = form.desiredSkills.map { it.id },
-                    autoSearchEnabled = form.autoSearch
+                    desiredLanguageIds = form.desiredLanguageIds,
+                    autoSearchEnabled = form.autoSearch,
+                    targetCountries = form.targetCountries,
+                    remoteScope = form.remoteScope.name
                 )
             )
             mutableState.update { it.copy(saving = false, confirmed = true) }

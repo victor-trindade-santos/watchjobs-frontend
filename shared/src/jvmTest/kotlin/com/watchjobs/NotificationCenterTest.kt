@@ -5,7 +5,7 @@ import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
 import com.watchjobs.data.remote.HttpResult
-import com.watchjobs.data.remote.HttpTransport
+import com.watchjobs.data.remote.scriptedEngine
 import com.watchjobs.data.repository.NotificationRepository
 import com.watchjobs.viewmodel.NotificationCenter
 import kotlinx.coroutines.delay
@@ -18,10 +18,10 @@ import kotlin.test.assertTrue
 
 // Menu do sininho: cinco mais recentes, marcar como lido (um e todos) e contador atualizado sem recarregar.
 class NotificationCenterTest {
-    private class FakeNotifications : HttpTransport {
+    private class FakeNotifications {
         val calls = CopyOnWriteArrayList<String>()
         var readIds = mutableSetOf<Long>()
-        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
+        suspend fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
             val path = url.substringAfter("http://test")
             calls += "$method $path"
             return when {
@@ -49,7 +49,7 @@ class NotificationCenterTest {
     @Test
     fun recentMarkOneAndMarkAll() = runBlocking {
         val transport = FakeNotifications()
-        val center = NotificationCenter(NotificationRepository(ApiClient(transport, TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")), this)
+        val center = NotificationCenter(NotificationRepository(ApiClient(scriptedEngine(transport::send), TokenStorage(InMemoryKeyValueStore(), ApiJson), "http://test")), this)
 
         center.refresh()
         withTimeout(5_000) { while (center.state.value.recent.isEmpty()) delay(10) }

@@ -8,13 +8,13 @@ import com.watchjobs.data.local.TokenStorage
 import com.watchjobs.data.local.createKeyValueStore
 import com.watchjobs.data.remote.ApiClient
 import com.watchjobs.data.remote.ApiJson
+import io.ktor.client.engine.HttpClientEngine
 import com.watchjobs.data.remote.AppConfig
 import com.watchjobs.data.remote.FakeBackendTransport
-import com.watchjobs.data.remote.HttpTransport
-import com.watchjobs.data.remote.createHttpTransport
+import com.watchjobs.data.remote.createHttpEngine
 import com.watchjobs.data.remote.platformDemoMode
 import com.watchjobs.data.repository.AnalyticsRepository
-import com.watchjobs.data.repository.ApplicationRepository
+import com.watchjobs.data.repository.ApplicationRepositorioRemoto
 import com.watchjobs.data.repository.AuthRepository
 import com.watchjobs.data.repository.BoardRepository
 import com.watchjobs.data.repository.CatalogRepository
@@ -25,7 +25,7 @@ import com.watchjobs.data.repository.JobSearchQuery
 import com.watchjobs.data.repository.JobSearchRepository
 import com.watchjobs.data.repository.NotificationRepository
 import com.watchjobs.data.repository.ProfileRepository
-import com.watchjobs.data.repository.SavedJobRepository
+import com.watchjobs.data.repository.SavedJobRepositorioRemoto
 import com.watchjobs.i18n.LanguagePreference
 import com.watchjobs.platform.BrowserHistory
 import com.watchjobs.platform.PlatformKind
@@ -39,7 +39,7 @@ import com.watchjobs.platform.google.platformGoogleSignIn
 // No modo demonstração, o HTTP é trocado pelo backend simulado em memória e o token fica só na memória.
 class AppContainer(
     val demoMode: Boolean = platformDemoMode(),
-    transport: HttpTransport = if (demoMode) FakeBackendTransport() else createHttpTransport(),
+    engine: HttpClientEngine = if (demoMode) FakeBackendTransport().engine() else createHttpEngine(),
     store: KeyValueStore = if (demoMode) InMemoryKeyValueStore() else createKeyValueStore(),
     baseUrl: String = if (demoMode) "demo://watchjobs" else AppConfig.baseUrl,
     // Plataforma (decide se há landing) e o histórico do navegador (rotas por hash; só existe na web).
@@ -49,10 +49,10 @@ class AppContainer(
     val googleSignIn: GoogleSignIn = if (demoMode) DemoGoogleSignIn() else platformGoogleSignIn()
 ) {
     val tokenStorage = TokenStorage(store, ApiJson)
-    val api = ApiClient(transport, tokenStorage, baseUrl)
+    val api = ApiClient(engine, tokenStorage, baseUrl)
     val authRepository = AuthRepository(api, tokenStorage)
-    val savedJobRepository = SavedJobRepository(api)
-    val applicationRepository = ApplicationRepository(api)
+    val savedJobRepository = SavedJobRepositorioRemoto(api)
+    val applicationRepository = ApplicationRepositorioRemoto(api)
     val jobSearchRepository = JobSearchRepository(api)
     val profileRepository = ProfileRepository(api)
     val catalogRepository = CatalogRepository(api)
