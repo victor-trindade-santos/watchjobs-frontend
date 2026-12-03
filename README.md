@@ -159,10 +159,10 @@ Em produção na Web (GitHub Pages), o workflow `web.yml` usa a variável de rep
 
 | E-mail | Senha | Onde |
 |---|---|---|
-| `teste.frontend@example.com` | `Teste1234` | Backend real. Crie a conta pela tela **Criar conta** (o backend exige nome, sobrenome e data de nascimento; use, por exemplo, Teste / Frontend / 01/01/1995) ou por `POST /register` |
+| `teste.frontend@example.com` | `Teste1234` | Backend real. Já vem pronta se o backend subir com `SEED_TEST_USERS=true`; senão, crie pela tela **Criar conta** (o backend exige nome, sobrenome e data de nascimento; use, por exemplo, Teste / Frontend / 01/01/1995) ou por `POST /register` |
 | `demo@watchjobs.com` | `demo1234` | Modo demonstração (seção 6.3), já existe |
 
-A conta `teste.frontend@example.com` precisa ser cadastrada uma vez em cada banco de dados do backend; ela não vem pronta.
+Sem `SEED_TEST_USERS=true`, a conta `teste.frontend@example.com` precisa ser cadastrada uma vez em cada banco de dados do backend.
 
 ## 9. Divisão de responsabilidades
 
@@ -223,7 +223,7 @@ Gere o zip do projeto (somente arquivos versionados, sem `build/`) na raiz do re
 git archive --format=zip -o frontend-kmp.zip HEAD
 ```
 
-O `frontend-kmp.zip` deve conter o projeto e o **vídeo de demonstração (até 5 minutos)** mostrando o sistema completo em execução. Link do vídeo: `<colar o link do Drive aqui>`
+O `frontend-kmp.zip` deve conter o projeto e o **vídeo de demonstração (até 5 minutos)** mostrando o sistema completo em execução (frontend e backend juntos). Vídeo no Google Drive: [Assistir ao vídeo](https://drive.google.com/file/d/1bcPo9XYzdW8U5Ikc2liuJOEyl1TIe8o0/view)
 
 ## 14. Funcionalidades extras
 
