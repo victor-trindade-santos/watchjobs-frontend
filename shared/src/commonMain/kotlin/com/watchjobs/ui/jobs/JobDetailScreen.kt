@@ -34,6 +34,8 @@ import com.watchjobs.ui.components.PageContainer
 import com.watchjobs.ui.components.PrimaryButton
 import com.watchjobs.ui.components.SecondaryButton
 import com.watchjobs.ui.components.SectionLabel
+import com.watchjobs.ui.feed.JobBadgeRow
+import com.watchjobs.ui.feed.JobBadges
 import com.watchjobs.ui.theme.WatchJobsColors
 import com.watchjobs.util.salaryRange
 import com.watchjobs.viewmodel.JobDetailViewModel
@@ -106,6 +108,7 @@ private fun DetailContent(detail: JobDetail, modifier: Modifier) {
                 job.postedAt?.let { "Publicada em ${isoDateToBr(it)}" }
             )
         )
+        JobBadgeRow(JobBadges.of(job, detail.match), job.id)
         JobFacts(
             listOf(
                 "Nível" to (job.experienceLevel?.takeIf { it != ExperienceLevel.UNKNOWN }?.label ?: "Não informado"),
@@ -222,6 +225,19 @@ fun formatScore(score: Double): String {
 fun MatchBreakdown(match: MatchResult, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("Por que esta nota")
+        if (match.tier == "EXCLUDED") {
+            Text("Esta vaga não aparece no seu feed", style = MaterialTheme.typography.bodyMedium, color = WatchJobsColors.RedDark,
+                modifier = Modifier.testTag("excludedNotice"))
+            when (match.excludedReason) {
+                "AREA" -> "Motivo: a área da vaga é diferente da sua."
+                "LOCATION" -> "Motivo: a vaga fica fora da sua região."
+                else -> null
+            }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted) }
+        }
+        if (match.penalty < 1.0) {
+            Text("Poucos dados da vaga: nota reduzida", style = MaterialTheme.typography.bodySmall, color = WatchJobsColors.Muted,
+                modifier = Modifier.testTag("penaltyNotice"))
+        }
         match.criteria.filter { it.applicable }.forEach { criterion ->
             Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {

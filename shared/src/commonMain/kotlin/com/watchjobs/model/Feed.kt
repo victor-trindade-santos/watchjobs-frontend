@@ -12,7 +12,8 @@ data class Criterion(
     val value: Double,
     val points: Double,
     val detail: String,
-    val inferred: Boolean = false
+    val inferred: Boolean = false,
+    val missing: String? = null
 ) {
     val label: String
         get() = when (key) {
@@ -20,7 +21,8 @@ data class Criterion(
             "requiredSkills" -> "Skills obrigatórias"
             "optionalSkills" -> "Skills desejáveis"
             "seniority" -> "Senioridade"
-            "workMode" -> "Modo e local"
+            "workMode" -> "Modo de trabalho"
+            "location" -> "Local"
             "salary" -> "Salário"
             "contract" -> "Contrato"
             else -> key
@@ -32,11 +34,29 @@ data class MatchResult(
     val score: Double,
     val criteria: List<Criterion> = emptyList(),
     val missingSkills: List<String> = emptyList(),
-    val algoVersion: String = ""
+    val algoVersion: String = "",
+    val tier: String = "FULL",
+    val fillOnly: Boolean = false,
+    val excludedReason: String? = null,
+    val locationTier: Int? = null,
+    val languageMismatch: Boolean = false,
+    val seniorityAmbiguous: Boolean = false,
+    val coverage: Double = 1.0,
+    val penalty: Double = 1.0
 )
 
+// tier é texto para tolerar valores novos do backend.
 @Serializable
-data class FeedItem(val job: JobPosting, val score: Double, val highlights: List<String> = emptyList(), val skills: List<String> = emptyList())
+data class FeedItem(
+    val job: JobPosting,
+    val score: Double,
+    val highlights: List<String> = emptyList(),
+    val skills: List<String> = emptyList(),
+    val tier: String = "FULL",
+    val locationTier: Int? = null,
+    val fill: Boolean = false,
+    val languageMismatch: Boolean = false
+)
 
 @Serializable
 data class FacetValue(val value: String, val count: Long = 0)

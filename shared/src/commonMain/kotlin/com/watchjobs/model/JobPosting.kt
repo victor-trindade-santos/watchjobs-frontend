@@ -28,7 +28,11 @@ data class JobPosting(
     val discoveredAt: String? = null,
     val expiresAt: String? = null,
     val expiresInDays: Int = 0,
-    val alreadySaved: Boolean = false
+    val alreadySaved: Boolean = false,
+    val openings: Int = 1,
+    val affirmative: AffirmativeTag? = null,
+    val seniorityAmbiguous: Boolean = false,
+    val descriptionLevel: String? = null
 ) {
     val placeLabel: String
         get() = listOfNotNull(locationCity, locationState).joinToString(", ").ifEmpty { rawLocation ?: "" }
@@ -40,6 +44,10 @@ data class JobPosting(
             else -> "Expira em $expiresInDays dias"
         }
 }
+
+// Grupos da vaga (dado público da vaga), nunca os do usuário.
+@Serializable
+data class AffirmativeTag(val mode: String, val groups: List<String> = emptyList(), val match: String = "ANY")
 
 @Serializable
 data class JobSearchPage(
