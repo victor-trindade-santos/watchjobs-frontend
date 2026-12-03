@@ -90,7 +90,7 @@ kotlin {
             implementation(libs.ktor.client.js)
         }
         androidMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
+            implementation(libs.ktor.client.android)
             implementation(libs.androidx.activity.compose)
             implementation(libs.firebase.messaging)
             implementation(libs.androidx.credentials)

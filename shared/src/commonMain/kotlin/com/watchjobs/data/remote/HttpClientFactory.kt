@@ -14,7 +14,7 @@ import io.ktor.serialization.kotlinx.json.json
 
 class HttpResult(val status: Int, val body: String)
 
-// Cada plataforma entrega o motor do Ktor: OkHttp no Android e no Desktop, Js (fetch) na Web.
+// Cada plataforma entrega o motor do Ktor: Android (HttpURLConnection) no Android, OkHttp no Desktop, Js (fetch) na Web.
 expect fun createHttpEngine(): HttpClientEngine
 
 expect fun platformBaseUrl(): String

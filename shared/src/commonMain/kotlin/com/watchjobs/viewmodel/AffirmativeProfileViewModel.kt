@@ -89,7 +89,7 @@ class AffirmativeProfileViewModel(private val repository: ProfileRepository) : V
     fun save(onSaved: (String) -> Unit) {
         val form = state.value.form
         if (!form.consent) {
-            mutableState.update { it.copy(error = "Marque o consentimento para salvar") }
+            mutableState.update { it.copy(error = "Marque o consentimento para salvar. Para retirar o consentimento, use \"Apagar tudo e retirar consentimento\".") }
             return
         }
         mutableState.update { it.copy(saving = true, error = null) }

@@ -180,7 +180,7 @@ O enunciado da atividade restringe o uso de IA generativa para produzir funciona
 
 ## 11. Arquitetura, tecnologias e pastas
 
-**Tecnologias:** Kotlin Multiplatform 2.4, Compose Multiplatform 1.11 (Material 3), **Ktor Client 3.6.2** (`ktor-client-core`, `content-negotiation`, `serialization-kotlinx-json`; motor **OkHttp** no Android e no Desktop, motor **Js** na Web; `ktor-client-mock` nos testes), **Navigation3** (`navigation3-ui` 1.1.2 e `lifecycle-viewmodel-navigation3` 2.10.0), ViewModel multiplataforma, kotlinx.serialization, kotlinx-datetime e kotlinx.coroutines. Gradle Kotlin DSL com Android Gradle Plugin 9.
+**Tecnologias:** Kotlin Multiplatform 2.4, Compose Multiplatform 1.11 (Material 3), **Ktor Client 3.6.2** (`ktor-client-core`, `content-negotiation`, `serialization-kotlinx-json`; motor **Android** no Android, motor **OkHttp** no Desktop, motor **Js** na Web; `ktor-client-mock` nos testes), **Navigation3** (`navigation3-ui` 1.1.2 e `lifecycle-viewmodel-navigation3` 2.10.0), ViewModel multiplataforma, kotlinx.serialization, kotlinx-datetime e kotlinx.coroutines. Gradle Kotlin DSL com Android Gradle Plugin 9.
 
 **Navegação em dois níveis (Navigation3, back stack com `mutableStateListOf`):**
 
@@ -201,7 +201,7 @@ O enunciado da atividade restringe o uso de IA generativa para produzir funciona
 
 | Plataforma | Pastas | Motor Ktor e armazenamento |
 |---|---|---|
-| Android | `shared/src/androidMain/`, `androidApp/` | OkHttp, `SharedPreferences` |
+| Android | `shared/src/androidMain/`, `androidApp/` | motor Ktor Android, `SharedPreferences` |
 | Desktop | `shared/src/jvmMain/`, `desktopApp/` | OkHttp, `java.util.prefs` |
 | Web | `shared/src/wasmJsMain/`, `webApp/` | Js (`fetch`), `localStorage` |
 
